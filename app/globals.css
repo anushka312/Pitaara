@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+/* Map semantic theme tokens from app/theme.css to Tailwind color utilities */
+@theme inline {
+  --color-bg: var(--pitaara-bg);
+  --color-surface: var(--pitaara-surface);
+  --color-surface-muted: var(--pitaara-surface-muted);
+
+  --color-primary: var(--pitaara-primary);
+  --color-primary-hover: var(--pitaara-primary-hover);
+  --color-primary-soft: var(--pitaara-primary-soft);
+  --color-on-primary: var(--pitaara-on-primary);
+
+  --color-accent: var(--pitaara-accent);
+  --color-accent-soft: var(--pitaara-accent-soft);
+
+  --color-ink: var(--pitaara-text);
+  --color-muted: var(--pitaara-text-muted);
+  --color-subtle: var(--pitaara-text-subtle);
+
+  --color-line: var(--pitaara-border);
+  --color-line-strong: var(--pitaara-border-strong);
+
+  --color-success: var(--pitaara-success);
+  --color-success-soft: var(--pitaara-success-soft);
+  --color-danger: var(--pitaara-danger);
+  --color-danger-soft: var(--pitaara-danger-soft);
+
+  --color-focus: var(--pitaara-focus);
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--pitaara-bg);
+    color: var(--pitaara-text);
+  }
+
+  body {
+    background-color: var(--pitaara-bg);
+    color: var(--pitaara-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--pitaara-focus);
+    outline-offset: 2px;
+  }
+}
+
+.pitaara-card {
+  background-color: var(--pitaara-surface);
+  border: 1px solid var(--pitaara-border);
+  box-shadow: var(--pitaara-shadow);
+}

@@ -1,0 +1,41 @@
+/*
+ * Pitaara Theme File — edit colors ONCE here to re-theme the whole app.
+ * All components and pages consume these semantic tokens via Tailwind
+ * mappings declared in app/globals.css.
+ */
+
+:root {
+  /* Page & surface backgrounds */
+  --pitaara-bg: #faf6f0;
+  --pitaara-surface: #ffffff;
+  --pitaara-surface-muted: #f2ebe1;
+
+  /* Primary brand color (warm terracotta keepsake tone) */
+  --pitaara-primary: #b84a2b;
+  --pitaara-primary-hover: #9b3c21;
+  --pitaara-primary-soft: #f6e4dd;
+  --pitaara-on-primary: #fffaf5;
+
+  /* Secondary accent color (saffron / brass clasp tone) */
+  --pitaara-accent: #c88a2e;
+  --pitaara-accent-soft: #f8eedb;
+
+  /* Text colors */
+  --pitaara-text: #231915;
+  --pitaara-text-muted: #6a5b52;
+  --pitaara-text-subtle: #8d7d73;
+
+  /* Borders & dividers */
+  --pitaara-border: #e4d9cc;
+  --pitaara-border-strong: #cfbfae;
+
+  /* Status colors */
+  --pitaara-success: #2f6b55;
+  --pitaara-success-soft: #e3f0ea;
+  --pitaara-danger: #a82c2c;
+  --pitaara-danger-soft: #fae4e4;
+
+  /* Focus ring & shadow tint */
+  --pitaara-focus: #b84a2b;
+  --pitaara-shadow: 0 6px 20px -10px rgba(35, 25, 21, 0.14);
+}
