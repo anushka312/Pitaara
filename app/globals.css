@@ -1,8 +1,22 @@
 @import "tailwindcss";
 @import "./theme.css";
 
-/* Map semantic theme tokens from app/theme.css to Tailwind color utilities */
+/* Map theme tokens from app/theme.css to Tailwind color utilities */
 @theme inline {
+  /* Core palette utilities (e.g. bg-orange, text-purple, bg-cream) */
+  --color-orange: var(--pitaara-orange);
+  --color-yellow: var(--pitaara-yellow);
+  --color-light-yellow: var(--pitaara-light-yellow);
+  --color-purple: var(--pitaara-purple);
+  --color-light-purple: var(--pitaara-light-purple);
+  --color-pink: var(--pitaara-pink);
+  --color-hot-pink: var(--pitaara-hot-pink);
+  --color-green: var(--pitaara-green);
+  --color-light-green: var(--pitaara-light-green);
+  --color-dull-green: var(--pitaara-dull-green);
+  --color-cream: var(--pitaara-cream);
+
+  /* Semantic UI utilities */
   --color-bg: var(--pitaara-bg);
   --color-surface: var(--pitaara-surface);
   --color-surface-muted: var(--pitaara-surface-muted);

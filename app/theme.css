@@ -1,41 +1,77 @@
 /*
  * Pitaara Theme File — edit colors ONCE here to re-theme the whole app.
- * All components and pages consume these semantic tokens via Tailwind
- * mappings declared in app/globals.css.
+ * All semantic roles below derive from the core palette at the top.
  */
 
 :root {
+  /* Core Pitaara palette */
+  --pitaara-orange: #f36911;
+  --pitaara-yellow: #fdb022;
+  --pitaara-light-yellow: #feca26;
+  --pitaara-purple: #9f2160;
+  --pitaara-light-purple: #c12b68;
+  --pitaara-pink: #ff6c65;
+  --pitaara-hot-pink: #fe2c6b;
+  --pitaara-green: #3b792c;
+  --pitaara-light-green: #adab3c;
+  --pitaara-dull-green: #9daa7e;
+  --pitaara-cream: #fefaca;
+
+  /* Neutrals (derived from palette hues for readable text and cards) */
+  --pitaara-ink: color-mix(in srgb, var(--pitaara-purple) 32%, black);
+  --pitaara-white: #ffffff;
+
   /* Page & surface backgrounds */
-  --pitaara-bg: #faf6f0;
-  --pitaara-surface: #ffffff;
-  --pitaara-surface-muted: #f2ebe1;
+  --pitaara-bg: var(--pitaara-cream);
+  --pitaara-surface: var(--pitaara-white);
+  --pitaara-surface-muted: color-mix(
+    in srgb,
+    var(--pitaara-yellow) 16%,
+    var(--pitaara-cream)
+  );
 
-  /* Primary brand color (warm terracotta keepsake tone) */
-  --pitaara-primary: #b84a2b;
-  --pitaara-primary-hover: #9b3c21;
-  --pitaara-primary-soft: #f6e4dd;
-  --pitaara-on-primary: #fffaf5;
+  /* Primary brand color (deep purple for strong contrast with white text) */
+  --pitaara-primary: var(--pitaara-purple);
+  --pitaara-primary-hover: var(--pitaara-light-purple);
+  --pitaara-primary-soft: color-mix(
+    in srgb,
+    var(--pitaara-purple) 12%,
+    var(--pitaara-white)
+  );
+  --pitaara-on-primary: var(--pitaara-white);
 
-  /* Secondary accent color (saffron / brass clasp tone) */
-  --pitaara-accent: #c88a2e;
-  --pitaara-accent-soft: #f8eedb;
+  /* Secondary / highlight accent */
+  --pitaara-accent: var(--pitaara-orange);
+  --pitaara-accent-soft: color-mix(
+    in srgb,
+    var(--pitaara-light-yellow) 32%,
+    var(--pitaara-white)
+  );
 
   /* Text colors */
-  --pitaara-text: #231915;
-  --pitaara-text-muted: #6a5b52;
-  --pitaara-text-subtle: #8d7d73;
+  --pitaara-text: var(--pitaara-ink);
+  --pitaara-text-muted: color-mix(in srgb, var(--pitaara-ink) 72%, var(--pitaara-cream));
+  --pitaara-text-subtle: color-mix(in srgb, var(--pitaara-ink) 56%, var(--pitaara-cream));
 
   /* Borders & dividers */
-  --pitaara-border: #e4d9cc;
-  --pitaara-border-strong: #cfbfae;
+  --pitaara-border: color-mix(in srgb, var(--pitaara-dull-green) 42%, var(--pitaara-cream));
+  --pitaara-border-strong: color-mix(in srgb, var(--pitaara-dull-green) 78%, var(--pitaara-ink));
 
   /* Status colors */
-  --pitaara-success: #2f6b55;
-  --pitaara-success-soft: #e3f0ea;
-  --pitaara-danger: #a82c2c;
-  --pitaara-danger-soft: #fae4e4;
+  --pitaara-success: var(--pitaara-green);
+  --pitaara-success-soft: color-mix(
+    in srgb,
+    var(--pitaara-dull-green) 26%,
+    var(--pitaara-white)
+  );
+  --pitaara-danger: var(--pitaara-hot-pink);
+  --pitaara-danger-soft: color-mix(
+    in srgb,
+    var(--pitaara-pink) 20%,
+    var(--pitaara-white)
+  );
 
   /* Focus ring & shadow tint */
-  --pitaara-focus: #b84a2b;
-  --pitaara-shadow: 0 6px 20px -10px rgba(35, 25, 21, 0.14);
+  --pitaara-focus: var(--pitaara-orange);
+  --pitaara-shadow: 0 6px 20px -10px color-mix(in srgb, var(--pitaara-purple) 18%, transparent);
 }

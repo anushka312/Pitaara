@@ -1,5 +1,13 @@
 export type CircleType = "family" | "friends" | "direct";
 export type CircleMemberStatus = "invited" | "joined";
+export type RecapDay =
+  | "sunday"
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday";
 export type PostKind = "voice" | "text";
 export type PostDelivery = "now" | "recap";
 export type PostStatus = "draft" | "shared";
@@ -10,6 +18,7 @@ export interface UserProfile {
   username: string;
   name: string;
   age: number | null;
+  gender: string | null;
   phone: string | null;
   photo_path: string | null;
   language: string;
@@ -25,6 +34,9 @@ export interface Circle {
   type: CircleType;
   invite_code: string;
   created_by: string | null;
+  recap_day: RecapDay;
+  recap_time: string; // HH:MM:SS
+  timezone: string;
 }
 
 export interface CircleMember {

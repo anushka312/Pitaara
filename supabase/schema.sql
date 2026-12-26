@@ -1,6 +1,8 @@
 -- Pitaara Database Schema (Supabase / PostgreSQL)
 -- A direct chat is represented as a circle with type = 'direct' and two members,
 -- so no family circle is required to share moments.
+-- Never store passwords in public.users — Supabase Auth handles credentials.
+-- Audio and photos live in private Supabase Storage buckets (accessed via short-lived signed URLs).
 
 create extension if not exists pgcrypto;
 
@@ -11,14 +13,18 @@ create table if not exists public.users (
   username text unique not null,
   name text not null,
   age integer check (age is null or age > 0),
+  gender text,
   phone text,
   photo_path text,
-  language text not null default 'en',
+  language text not null default 'en-IN',
   style text not null default 'warm',
   speech_pace numeric(3, 2) not null default 1.00 check (speech_pace between 0.50 and 2.00),
   voice_id text,
   voice_consent_at timestamptz
 );
+
+-- Safe upgrade if public.users already exists from an earlier run
+alter table public.users add column if not exists gender text;
 
 -- 2. Circles (family, friends, or direct chat of two)
 create table if not exists public.circles (
@@ -26,8 +32,21 @@ create table if not exists public.circles (
   name text,
   type text not null check (type in ('family', 'friends', 'direct')),
   invite_code text unique not null,
-  created_by uuid references public.users(id) on delete set null
+  created_by uuid references public.users(id) on delete set null,
+  recap_day text not null default 'sunday' check (
+    recap_day in ('sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
+  ),
+  recap_time time not null default '18:00:00',
+  timezone text not null default 'Asia/Kolkata'
 );
+
+-- Safe upgrade if public.circles already exists from an earlier run
+alter table public.circles
+  add column if not exists recap_day text not null default 'sunday' check (
+    recap_day in ('sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
+  ),
+  add column if not exists recap_time time not null default '18:00:00',
+  add column if not exists timezone text not null default 'Asia/Kolkata';
 
 -- 3. Circle members
 create table if not exists public.circle_members (
@@ -56,7 +75,7 @@ create table if not exists public.posts (
   created_at timestamptz not null default now()
 );
 
--- 5. Translations (localized text and audio per listener preference)
+-- 5. Translations (unique per post, language, style, and speech_pace)
 create table if not exists public.translations (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
@@ -110,7 +129,7 @@ as $$
   );
 $$;
 
--- Enable Row Level Security on every table
+-- Enable Row Level Security on every table (no public/anon policies)
 alter table public.users enable row level security;
 alter table public.circles enable row level security;
 alter table public.circle_members enable row level security;
@@ -118,10 +137,27 @@ alter table public.posts enable row level security;
 alter table public.translations enable row level security;
 alter table public.saves enable row level security;
 
--- Basic RLS policies
--- Users: read own row or members sharing a circle; insert/update own row.
+-- Drop old policies so this file can be safely re-run in the Supabase SQL Editor
+drop policy if exists "Users can view self and circle peers" on public.users;
+drop policy if exists "Users can insert own profile" on public.users;
+drop policy if exists "Users can update own profile" on public.users;
+drop policy if exists "Members can view their circles" on public.circles;
+drop policy if exists "Users can create circles" on public.circles;
+drop policy if exists "Creators can update circles" on public.circles;
+drop policy if exists "Members can view circle membership" on public.circle_members;
+drop policy if exists "Creators or self can insert membership" on public.circle_members;
+drop policy if exists "Users can update own membership" on public.circle_members;
+drop policy if exists "Members can view shared posts and senders view own drafts" on public.posts;
+drop policy if exists "Members can create own posts" on public.posts;
+drop policy if exists "Senders can update own posts" on public.posts;
+drop policy if exists "Senders can delete own posts" on public.posts;
+drop policy if exists "Users can view translations for visible posts" on public.translations;
+drop policy if exists "Users manage own saves" on public.saves;
+
+-- Users: authenticated users read self or circle peers; insert/update own row.
 create policy "Users can view self and circle peers"
   on public.users for select
+  to authenticated
   using (
     auth_id = auth.uid()
     or exists (
@@ -129,22 +165,26 @@ create policy "Users can view self and circle peers"
       from public.circle_members cm_self
       join public.circle_members cm_peer on cm_peer.circle_id = cm_self.circle_id
       where cm_self.user_id = public.current_app_user_id()
+        and cm_self.status = 'joined'
         and cm_peer.user_id = public.users.id
     )
   );
 
 create policy "Users can insert own profile"
   on public.users for insert
+  to authenticated
   with check (auth_id = auth.uid());
 
 create policy "Users can update own profile"
   on public.users for update
+  to authenticated
   using (auth_id = auth.uid())
   with check (auth_id = auth.uid());
 
--- Circles: joined members can view; authenticated creators can create.
+-- Circles: joined members (or creator) can view; authenticated creators can insert/update.
 create policy "Members can view their circles"
   on public.circles for select
+  to authenticated
   using (
     created_by = public.current_app_user_id()
     or public.is_circle_member(id)
@@ -152,16 +192,19 @@ create policy "Members can view their circles"
 
 create policy "Users can create circles"
   on public.circles for insert
+  to authenticated
   with check (created_by = public.current_app_user_id());
 
 create policy "Creators can update circles"
   on public.circles for update
+  to authenticated
   using (created_by = public.current_app_user_id())
   with check (created_by = public.current_app_user_id());
 
--- Circle members: visible to members of the circle or the invited user.
+-- Circle members: visible to joined members of the circle or the invited user.
 create policy "Members can view circle membership"
   on public.circle_members for select
+  to authenticated
   using (
     user_id = public.current_app_user_id()
     or public.is_circle_member(circle_id)
@@ -169,6 +212,7 @@ create policy "Members can view circle membership"
 
 create policy "Creators or self can insert membership"
   on public.circle_members for insert
+  to authenticated
   with check (
     user_id = public.current_app_user_id()
     or exists (
@@ -179,12 +223,14 @@ create policy "Creators or self can insert membership"
 
 create policy "Users can update own membership"
   on public.circle_members for update
+  to authenticated
   using (user_id = public.current_app_user_id())
   with check (user_id = public.current_app_user_id());
 
--- Posts: senders see their drafts; joined members see released shared posts.
+-- Posts: senders see their drafts; joined members see released shared posts only.
 create policy "Members can view shared posts and senders view own drafts"
   on public.posts for select
+  to authenticated
   using (
     sender_id = public.current_app_user_id()
     or (
@@ -196,6 +242,7 @@ create policy "Members can view shared posts and senders view own drafts"
 
 create policy "Members can create own posts"
   on public.posts for insert
+  to authenticated
   with check (
     sender_id = public.current_app_user_id()
     and public.is_circle_member(circle_id)
@@ -203,16 +250,20 @@ create policy "Members can create own posts"
 
 create policy "Senders can update own posts"
   on public.posts for update
+  to authenticated
   using (sender_id = public.current_app_user_id())
   with check (sender_id = public.current_app_user_id());
 
 create policy "Senders can delete own posts"
   on public.posts for delete
+  to authenticated
   using (sender_id = public.current_app_user_id());
 
--- Translations: readable by anyone allowed to view the parent post.
+-- Translations: readable only by authenticated users allowed to view the parent post.
+-- Inserts/updates happen through server routes using the service role key.
 create policy "Users can view translations for visible posts"
   on public.translations for select
+  to authenticated
   using (
     exists (
       select 1 from public.posts p
@@ -228,8 +279,9 @@ create policy "Users can view translations for visible posts"
     )
   );
 
--- Saves: strictly scoped to the owning user.
+-- Saves: strictly scoped to the owning authenticated user.
 create policy "Users manage own saves"
   on public.saves for all
+  to authenticated
   using (user_id = public.current_app_user_id())
   with check (user_id = public.current_app_user_id());
