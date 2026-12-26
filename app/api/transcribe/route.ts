@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApiAuth } from "@/lib/auth/server";
 import {
   MAX_AUDIO_BYTES,
   MAX_AUDIO_DURATION_SECONDS,
@@ -75,10 +76,11 @@ async function getWavDurationSeconds(file: File): Promise<number | null> {
  * - file: audio clip (max 10 MB, max 30 seconds)
  * - language_code (optional): BCP-47 code or "unknown" (default)
  * - duration_seconds (optional): client-measured duration hint
- *
- * TODO (Stage 2): Require a logged-in Supabase user here as soon as /login is built.
  */
 export async function POST(request: Request) {
+  const auth = await requireApiAuth();
+  if (!auth.ok) return auth.response;
+
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.includes("multipart/form-data")) {
     return NextResponse.json(
