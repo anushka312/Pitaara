@@ -3,6 +3,15 @@
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import {
+  ChevronRightIcon,
+  ClockIcon,
+  MessageIcon,
+  PhoneIcon,
+  PlusIcon,
+  SparkleIcon,
+  UsersIcon,
+} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
@@ -55,11 +64,7 @@ export function PeopleClient({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  // Panels (opened from + Add friend or Join with invite link)
   const [panel, setPanel] = useState<"none" | "friend" | "join">("none");
-
-  // Form states
   const [friendUsername, setFriendUsername] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -142,7 +147,6 @@ export function PeopleClient({
     setSuccess(null);
     setSubmitting(true);
 
-    // Support pasting either a raw code OR a full /join/CODE link
     const raw = inviteCode.trim();
     const linkMatch = /\/join\/([A-Za-z0-9]+)/.exec(raw);
     const cleaned = (linkMatch?.[1] ?? raw).toUpperCase();
@@ -186,26 +190,40 @@ export function PeopleClient({
   }
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-title text-4xl font-extrabold tracking-tight text-green">
-        {t.peopleTitle}
-      </h1>
+    <div className="space-y-5 animate-pitaara-fade-up">
+      <header className="space-y-1 pt-1">
+        <h1 className="font-title text-[2rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+          {t.peopleTitle}
+        </h1>
+        <p className="text-[13.5px] font-medium text-muted">
+          Your close circle for voice notes, calls &amp; weekly Pitaaras
+        </p>
+      </header>
 
-      {/* Friends | Groups pill toggle matching div-11.png (coral) & div-7.png (plum) */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Smooth Sliding Segmented Toggle */}
+      <div className="relative grid grid-cols-2 rounded-2xl bg-surface-muted p-1 shadow-[inset_0_1px_2px_rgba(34,20,26,0.06)]">
+        <span
+          aria-hidden="true"
+          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[14px] bg-white shadow-[0_2px_10px_rgba(34,20,26,0.1)] transition-transform duration-250 ease-out ${
+            tab === "groups" ? "translate-x-full" : "translate-x-0"
+          }`}
+        />
         <button
           type="button"
           onClick={() => {
             setTab("friends");
             setPanel("none");
           }}
-          className={`min-h-[48px] rounded-full text-base font-bold transition ${
-            tab === "friends"
-              ? "bg-[#DF3B3E] text-white shadow-sm"
-              : "border-2 border-[#DF3B3E] bg-white text-[#DF3B3E]"
+          className={`relative z-10 min-h-[44px] cursor-pointer rounded-[14px] text-sm font-bold transition-colors ${
+            tab === "friends" ? "text-plum" : "text-muted hover:text-ink"
           }`}
         >
-          {t.friends}
+          {t.friends}{" "}
+          {joinedDirect.length > 0 ? (
+            <span className="ml-1 rounded-full bg-plum/10 px-1.5 py-0.5 text-[11px] font-extrabold text-plum">
+              {joinedDirect.length}
+            </span>
+          ) : null}
         </button>
         <button
           type="button"
@@ -213,23 +231,29 @@ export function PeopleClient({
             setTab("groups");
             setPanel("none");
           }}
-          className={`min-h-[48px] rounded-full text-base font-bold transition ${
-            tab === "groups"
-              ? "bg-plum text-white shadow-sm"
-              : "border-2 border-plum bg-white text-plum"
+          className={`relative z-10 min-h-[44px] cursor-pointer rounded-[14px] text-sm font-bold transition-colors ${
+            tab === "groups" ? "text-plum" : "text-muted hover:text-ink"
           }`}
         >
-          {t.groups}
+          {t.groups}{" "}
+          {joinedGroups.length > 0 ? (
+            <span className="ml-1 rounded-full bg-plum/10 px-1.5 py-0.5 text-[11px] font-extrabold text-plum">
+              {joinedGroups.length}
+            </span>
+          ) : null}
         </button>
       </div>
 
       {error ? <Message tone="error">{error}</Message> : null}
       {success ? <Message tone="success">{success}</Message> : null}
 
-      {/* Pending invites */}
+      {/* Pending invites banner */}
       {pendingInvites.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-sm font-bold text-plum">{t.pendingInvites}</h2>
+        <section className="space-y-2.5 rounded-[26px] border border-marigold/45 bg-accent-soft/75 p-4">
+          <h2 className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.1em] text-[#6B3B00]">
+            <SparkleIcon className="h-3.5 w-3.5 text-plum" />
+            <span>{t.pendingInvites}</span>
+          </h2>
           {pendingInvites.map((invite) => {
             const other =
               invite.type === "direct"
@@ -239,16 +263,18 @@ export function PeopleClient({
             return (
               <div
                 key={invite.id}
-                className="pitaara-card flex items-center justify-between gap-3 rounded-3xl px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3.5 py-3 shadow-xs"
               >
-                <div className="flex items-center gap-3">
-                  <AvatarCircle name={title} photoUrl={other?.photo_url} />
-                  <p className="font-heading text-xl text-green">{title}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <AvatarCircle name={title} photoUrl={other?.photo_url} size="sm" />
+                  <p className="truncate font-title text-[15px] font-bold text-ink">
+                    {title}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleAcceptInvite(invite.id)}
-                  className="rounded-full bg-green px-4 py-2 text-sm font-bold text-white"
+                  className="shrink-0 cursor-pointer rounded-xl bg-green px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-green-hover active:scale-95"
                 >
                   {t.accept}
                 </button>
@@ -259,13 +285,30 @@ export function PeopleClient({
       ) : null}
 
       {loading ? (
-        <p className="py-10 text-center text-sm font-bold text-muted">{t.loading}</p>
+        <div className="space-y-2.5">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="pitaara-card flex animate-pulse items-center gap-3 rounded-[24px] p-4"
+            >
+              <div className="h-11 w-11 rounded-full bg-surface-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-28 rounded-full bg-surface-muted" />
+                <div className="h-3 w-20 rounded-full bg-surface-muted/80" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : tab === "friends" ? (
-        /* FRIENDS TAB (div-11.png) */
         <div className="space-y-3">
           {joinedDirect.length === 0 ? (
-            <div className="pitaara-card rounded-3xl p-5 text-center text-sm text-muted">
-              {t.noFriendsYet}
+            <div className="pitaara-card flex flex-col items-center gap-2 rounded-[26px] px-5 py-8 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-plum">
+                <UsersIcon className="h-6 w-6" />
+              </span>
+              <p className="max-w-[260px] text-sm font-medium text-muted">
+                {t.noFriendsYet}
+              </p>
             </div>
           ) : (
             joinedDirect.map((circle) => {
@@ -275,7 +318,7 @@ export function PeopleClient({
               return (
                 <div
                   key={circle.id}
-                  className="pitaara-card flex items-center justify-between gap-2 rounded-3xl px-4 py-3.5"
+                  className="pitaara-card-interactive flex items-center justify-between gap-2.5 rounded-[24px] px-4 py-3.5"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <AvatarCircle
@@ -283,10 +326,10 @@ export function PeopleClient({
                       photoUrl={other?.photo_url}
                     />
                     <div className="min-w-0">
-                      <p className="truncate font-heading text-2xl leading-tight text-green">
+                      <p className="truncate font-title text-[16px] font-bold leading-tight text-ink">
                         {other?.name || "Friend"}
                       </p>
-                      <p className="truncate text-xs font-medium text-muted">
+                      <p className="mt-0.5 truncate text-xs font-medium text-muted">
                         {languageLabel(other?.language, lang)}
                         {other?.joined_at ? ` · ${relativeShortDate(other.joined_at)}` : ""}
                       </p>
@@ -296,23 +339,18 @@ export function PeopleClient({
                     {telHref ? (
                       <a
                         href={telHref}
-                        className="inline-flex min-h-[40px] items-center justify-center rounded-full border-2 border-plum bg-white px-4 text-sm font-bold text-plum"
+                        aria-label={`${t.call} ${other?.name || "Friend"}`}
+                        className="flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-white text-plum shadow-xs transition hover:border-plum/40 hover:bg-primary-soft active:scale-95"
                       >
-                        {t.call}
+                        <PhoneIcon className="h-4 w-4" />
                       </a>
-                    ) : (
-                      <span
-                        title={t.noPhone}
-                        className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-line-strong px-3 text-xs font-bold text-subtle"
-                      >
-                        {t.call}
-                      </span>
-                    )}
+                    ) : null}
                     <Link
                       href={`/chat/${circle.id}`}
-                      className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-plum px-4 text-sm font-bold text-white"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-plum px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-plum-hover active:scale-95"
                     >
-                      {t.chat}
+                      <MessageIcon className="h-3.5 w-3.5" />
+                      <span>{t.chat}</span>
                     </Link>
                   </div>
                 </div>
@@ -323,22 +361,27 @@ export function PeopleClient({
           {panel === "friend" ? (
             <form
               onSubmit={handleAddFriend}
-              className="pitaara-card space-y-3 rounded-3xl p-5"
+              className="pitaara-card animate-pitaara-fade-up space-y-3 rounded-[26px] p-5"
             >
-              <label htmlFor="add-friend-user" className="block text-sm font-bold text-ink">
+              <label htmlFor="add-friend-user" className="block text-[13px] font-bold text-ink">
                 {t.inviteByUsername}
               </label>
-              <input
-                id="add-friend-user"
-                type="text"
-                required
-                value={friendUsername}
-                onChange={(e) => setFriendUsername(e.target.value.toLowerCase())}
-                placeholder="e.g. dadi_ji"
-                className="h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <BigButton variant="outline" onClick={() => setPanel("none")}>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[15px] font-bold text-subtle">
+                  @
+                </span>
+                <input
+                  id="add-friend-user"
+                  type="text"
+                  required
+                  value={friendUsername}
+                  onChange={(e) => setFriendUsername(e.target.value.toLowerCase())}
+                  placeholder="dadi_ji"
+                  className="pitaara-input h-12 w-full rounded-2xl pr-4 pl-8 text-[15px]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <BigButton variant="secondary" onClick={() => setPanel("none")}>
                   {t.cancel}
                 </BigButton>
                 <BigButton type="submit" disabled={submitting}>
@@ -350,53 +393,63 @@ export function PeopleClient({
             <button
               type="button"
               onClick={() => setPanel("friend")}
-              className="flex min-h-[58px] w-full items-center justify-center rounded-3xl border-2 border-dashed border-plum bg-transparent text-base font-bold text-plum transition hover:bg-primary-soft/50"
+              className="flex min-h-[54px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-plum/45 bg-primary-soft/35 text-[14.5px] font-bold text-plum transition hover:border-plum hover:bg-primary-soft/75 active:scale-[0.985]"
             >
-              {t.addFriend}
+              <PlusIcon className="h-4 w-4 stroke-[2.5]" />
+              <span>{t.addFriend.replace(/^\+\s*/, "")}</span>
             </button>
           )}
         </div>
       ) : (
-        /* GROUPS TAB (div-7.png) */
         <div className="space-y-3">
           {joinedGroups.length === 0 ? (
-            <div className="pitaara-card rounded-3xl p-5 text-center text-sm text-muted">
-              {t.noGroupsYet}
+            <div className="pitaara-card flex flex-col items-center gap-2 rounded-[26px] px-5 py-8 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sage/60 text-green">
+                <UsersIcon className="h-6 w-6" />
+              </span>
+              <p className="max-w-[260px] text-sm font-medium text-muted">
+                {t.noGroupsYet}
+              </p>
             </div>
           ) : (
             joinedGroups.map((group) => (
-              <div
+              <Link
                 key={group.id}
-                className="pitaara-card flex items-center justify-between gap-3 rounded-3xl px-4 py-3.5"
+                href={`/chat/${group.id}`}
+                className="pitaara-card-interactive flex items-center justify-between gap-3 rounded-[24px] px-4 py-3.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <AvatarCircle name={group.name || group.type} />
                   <div className="min-w-0">
-                    <p className="truncate font-heading text-2xl leading-tight text-green">
+                    <p className="truncate font-title text-[16px] font-bold leading-tight text-ink">
                       {group.name || group.type}
                     </p>
-                    <p className="truncate text-xs font-medium text-muted">
-                      {group.members.length} {group.members.length === 1 ? "person" : "people"} ·{" "}
-                      {formatRecapShort(group.recap_day, group.recap_time)}
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs font-medium text-muted">
+                      <span>
+                        {group.members.length}{" "}
+                        {group.members.length === 1 ? "person" : "people"}
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <ClockIcon className="h-3 w-3" />
+                        {formatRecapShort(group.recap_day, group.recap_time)}
+                      </span>
                     </p>
                   </div>
                 </div>
-                <Link
-                  href={`/chat/${group.id}`}
-                  className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-full bg-plum px-5 text-sm font-bold text-white"
-                >
-                  {t.open}
-                </Link>
-              </div>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-plum">
+                  <ChevronRightIcon className="h-4 w-4 stroke-[2.2]" />
+                </span>
+              </Link>
             ))
           )}
 
           {panel === "join" ? (
             <form
               onSubmit={handleJoinCode}
-              className="pitaara-card space-y-3 rounded-3xl p-5"
+              className="pitaara-card animate-pitaara-fade-up space-y-3 rounded-[26px] p-5"
             >
-              <label htmlFor="join-code-input" className="block text-sm font-bold text-ink">
+              <label htmlFor="join-code-input" className="block text-[13px] font-bold text-ink">
                 {t.joinInvite}
               </label>
               <input
@@ -406,10 +459,10 @@ export function PeopleClient({
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
                 placeholder="ABCD2345 or invite URL"
-                className="h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink"
+                className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
               />
-              <div className="grid grid-cols-2 gap-2">
-                <BigButton variant="outline" onClick={() => setPanel("none")}>
+              <div className="grid grid-cols-2 gap-2.5">
+                <BigButton variant="secondary" onClick={() => setPanel("none")}>
                   {t.cancel}
                 </BigButton>
                 <BigButton type="submit" disabled={submitting}>
@@ -418,14 +471,15 @@ export function PeopleClient({
               </div>
             </form>
           ) : (
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2.5 pt-1">
               <Link
                 href="/people/create-group"
-                className="inline-flex min-h-[54px] w-full items-center justify-center rounded-full border-2 border-plum bg-white px-6 py-3 text-base font-bold text-plum transition hover:bg-primary-soft active:scale-[0.98]"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#AE2261] to-[#8C184C] px-5 text-[15px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(155,29,86,0.6),inset_0_1px_0_rgba(255,255,255,0.22)] transition hover:brightness-105 active:scale-[0.98]"
               >
-                {t.createGroup}
+                <PlusIcon className="h-4 w-4 stroke-[2.5]" />
+                <span>{t.createGroup.replace(/^\+\s*/, "")}</span>
               </Link>
-              <BigButton variant="outline" onClick={() => setPanel("join")}>
+              <BigButton variant="secondary" onClick={() => setPanel("join")}>
                 {t.joinInvite}
               </BigButton>
             </div>

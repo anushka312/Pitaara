@@ -12,16 +12,7 @@ export default async function SavedPage() {
 
   return (
     <>
-      <main className="space-y-5">
-        <div className="space-y-1">
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
-            Saved
-          </h1>
-          <p className="text-sm leading-relaxed text-muted">
-            Keepsake moments you saved to revisit anytime.
-          </p>
-        </div>
-
+      <main>
         <SavedClient />
       </main>
       <BottomNav />

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import { GiftBoxIcon, SendIcon } from "@/components/Icons";
 import { Loading } from "@/components/Loading";
 import { Message } from "@/components/Message";
 import type { CircleType, PostDelivery } from "@/lib/types";
@@ -142,19 +143,19 @@ export function RecordClient() {
   }
 
   return (
-    <form onSubmit={handleSaveDraft} className="pitaara-card space-y-4 rounded-3xl p-5">
+    <form onSubmit={handleSaveDraft} className="pitaara-card space-y-4 rounded-[30px] p-5">
       {error ? <Message tone="error">{error}</Message> : null}
       {notice ? <Message tone="success">{notice}</Message> : null}
 
       <div className="space-y-1.5">
-        <label htmlFor="rec-circle" className="block text-sm font-medium text-ink">
+        <label htmlFor="rec-circle" className="block text-[13px] font-bold text-ink">
           Circle or chat
         </label>
         <select
           id="rec-circle"
           value={circleId}
           onChange={(e) => setCircleId(e.target.value)}
-          className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-sm text-ink"
+          className="pitaara-input h-12 w-full rounded-2xl px-4 text-sm font-medium"
         >
           {circles.map((c) => (
             <option key={c.id} value={c.id}>
@@ -165,15 +166,15 @@ export function RecordClient() {
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="rec-audio" className="block text-sm font-medium text-ink">
-          Voice clip <span className="text-subtle">(max 30s, 10 MB)</span>
+        <label htmlFor="rec-audio" className="block text-[13px] font-bold text-ink">
+          Voice clip <span className="font-medium text-subtle">(max 30s, 10 MB)</span>
         </label>
         <input
           id="rec-audio"
           type="file"
           accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.webm,.flac,.aac"
           onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-xs text-muted file:mr-3 file:rounded-xl file:border-0 file:bg-surface-muted file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink"
+          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-primary-soft file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-plum"
         />
         {audioFile ? (
           <BigButton
@@ -188,7 +189,7 @@ export function RecordClient() {
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="rec-text" className="block text-sm font-medium text-ink">
+        <label htmlFor="rec-text" className="block text-[13px] font-bold text-ink">
           Message / transcript
         </label>
         <textarea
@@ -197,38 +198,48 @@ export function RecordClient() {
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
           placeholder="Transcript appears here, or write a moment..."
-          className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-sm text-ink placeholder:text-subtle"
+          className="pitaara-input w-full rounded-2xl px-4 py-3 text-sm"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="rec-photo" className="block text-sm font-medium text-ink">
-          Photo <span className="text-subtle">(optional, max 5 MB)</span>
+        <label htmlFor="rec-photo" className="block text-[13px] font-bold text-ink">
+          Photo <span className="font-medium text-subtle">(optional, max 5 MB)</span>
         </label>
         <input
           id="rec-photo"
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
           onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-xs text-muted file:mr-3 file:rounded-xl file:border-0 file:bg-surface-muted file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink"
+          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-surface-muted file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-ink"
         />
       </div>
 
-      <div className="flex gap-2">
-        {(["now", "recap"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setDelivery(option)}
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
-              delivery === option
-                ? "bg-accent text-ink"
-                : "bg-surface-muted text-muted"
-            }`}
-          >
-            {option === "now" ? "Send now" : "Weekly box"}
-          </button>
-        ))}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={() => setDelivery("now")}
+          className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl text-xs font-bold transition ${
+            delivery === "now"
+              ? "bg-plum text-white shadow-xs"
+              : "bg-surface-muted text-muted hover:text-ink"
+          }`}
+        >
+          <SendIcon className="h-3.5 w-3.5" />
+          <span>Send now</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setDelivery("recap")}
+          className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl text-xs font-bold transition ${
+            delivery === "recap"
+              ? "bg-marigold text-[#3E2400] shadow-xs"
+              : "bg-surface-muted text-muted hover:text-ink"
+          }`}
+        >
+          <GiftBoxIcon className="h-3.5 w-3.5" />
+          <span>Weekly box</span>
+        </button>
       </div>
 
       <BigButton type="submit" disabled={saving || circles.length === 0}>

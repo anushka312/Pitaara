@@ -3,6 +3,13 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ClockIcon,
+  CloseIcon,
+  SearchIcon,
+} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
@@ -55,7 +62,6 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       .then(async (res) => {
         const data = (await res.json()) as { circles?: CircleItem[] };
         if (cancelled || !res.ok) return;
-        // Deduplicate all peers from joined circles (direct + groups)
         const map = new Map<string, CircleMemberSummary>();
         for (const circle of data.circles ?? []) {
           if (circle.my_status !== "joined") continue;
@@ -133,7 +139,6 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       const data = (await res.json()) as {
         circle?: { id: string };
         error?: string;
-        missing_usernames?: string[];
       };
       if (!res.ok || !data.circle) {
         setError(data.error ?? t.errorGeneric);
@@ -149,23 +154,25 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-[calc(100dvh-4rem)] flex-col justify-between gap-5">
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex items-start gap-3">
+    <form
+      onSubmit={handleSubmit}
+      className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-6 animate-pitaara-fade-up"
+    >
+      <div className="space-y-5">
+        <div className="flex items-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => router.back()}
             aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-ink shadow-sm"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink shadow-xs transition hover:border-plum/30 hover:text-plum active:scale-95"
           >
-            ‹
+            <ChevronLeftIcon className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="font-heading text-4xl leading-tight text-plum">
+            <h1 className="font-title text-[1.7rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
               {t.createGroup.replace(/^\+\s*/, "")}
             </h1>
-            <p className="text-sm font-semibold text-ink">
+            <p className="text-xs font-medium text-muted">
               {t.sendToSubtitle}
             </p>
           </div>
@@ -173,10 +180,9 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
 
         {error ? <Message tone="error">{error}</Message> : null}
 
-        {/* Group name + type + schedule */}
-        <section className="pitaara-card space-y-3.5 rounded-3xl p-5">
-          <div className="space-y-1">
-            <label htmlFor="group-name" className="block text-sm font-bold text-ink">
+        <section className="pitaara-card space-y-4 rounded-[28px] p-5">
+          <div className="space-y-1.5">
+            <label htmlFor="group-name" className="block text-[13px] font-bold text-ink">
               Group name
             </label>
             <input
@@ -187,20 +193,20 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               placeholder="e.g. Anu ki family"
-              className="h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {(["family", "friends"] as const).map((gType) => (
               <button
                 key={gType}
                 type="button"
                 onClick={() => setGroupType(gType)}
-                className={`min-h-[44px] rounded-full text-sm font-bold capitalize transition ${
+                className={`min-h-[44px] cursor-pointer rounded-2xl text-sm font-bold capitalize transition-all ${
                   groupType === gType
-                    ? "bg-marigold text-ink shadow-sm"
-                    : "bg-surface-muted text-muted"
+                    ? "bg-gradient-to-b from-[#FFD269] to-[#F5AA22] text-[#3E2400] shadow-xs"
+                    : "bg-surface-muted text-muted hover:text-ink"
                 }`}
               >
                 {gType}
@@ -208,13 +214,16 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
             ))}
           </div>
 
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-ink">{t.scheduleTitle}</p>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5 pt-1">
+            <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-ink">
+              <ClockIcon className="h-3.5 w-3.5 text-plum" />
+              <span>{t.scheduleTitle}</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={recapDay}
                 onChange={(e) => setRecapDay(e.target.value as RecapDay)}
-                className="h-11 rounded-xl border border-line-strong bg-white px-3 text-sm font-semibold capitalize text-ink"
+                className="pitaara-input h-11 rounded-2xl px-3.5 text-sm font-semibold capitalize"
               >
                 {DAYS.map((d) => (
                   <option key={d} value={d}>
@@ -226,49 +235,54 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
                 type="time"
                 value={recapTime}
                 onChange={(e) => setRecapTime(e.target.value)}
-                className="h-11 rounded-xl border border-line-strong bg-white px-3 text-sm font-semibold text-ink"
+                className="pitaara-input h-11 rounded-2xl px-3.5 text-sm font-semibold"
               />
             </div>
           </div>
         </section>
 
-        {/* Add friends by username */}
+        {/* Add by username */}
         <section className="space-y-2.5">
-          <h2 className="text-sm font-bold text-ink">{t.inviteByUsername}</h2>
+          <h2 className="text-[13px] font-bold text-ink">{t.inviteByUsername}</h2>
           <div className="flex gap-2">
-            <input
-              type="text"
-              value={extraUsername}
-              onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddExtraUsername();
-                }
-              }}
-              placeholder="e.g. papa_ji"
-              className="h-11 flex-1 rounded-full bg-white px-4 text-sm text-ink shadow-sm"
-            />
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-bold text-subtle">
+                @
+              </span>
+              <input
+                type="text"
+                value={extraUsername}
+                onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddExtraUsername();
+                  }
+                }}
+                placeholder="papa_ji"
+                className="pitaara-input h-11 w-full rounded-2xl pr-4 pl-8 text-sm"
+              />
+            </div>
             <button
               type="button"
               onClick={handleAddExtraUsername}
-              className="min-h-[44px] rounded-full bg-plum px-5 text-sm font-bold text-white"
+              className="min-h-[44px] cursor-pointer rounded-2xl bg-plum px-5 text-sm font-bold text-white shadow-xs transition hover:bg-plum-hover active:scale-95"
             >
               Add
             </button>
           </div>
 
           {selectedUsernames.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-0.5">
               {selectedUsernames.map((u) => (
                 <button
                   key={u}
                   type="button"
                   onClick={() => toggleUsername(u)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3.5 py-1.5 text-xs font-bold text-plum"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-bold text-plum transition hover:bg-[#F3D5E4]"
                 >
                   <span>@{u}</span>
-                  <span aria-hidden="true">×</span>
+                  <CloseIcon className="h-3 w-3" />
                 </button>
               ))}
             </div>
@@ -277,19 +291,22 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
 
         {/* Pick from existing friends */}
         <section className="space-y-2.5">
-          <h2 className="text-sm font-bold text-ink">{t.friends}</h2>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="h-11 w-full rounded-full bg-white px-4 text-sm text-ink shadow-sm placeholder:text-subtle"
-          />
+          <h2 className="text-[13px] font-bold text-ink">{t.friends}</h2>
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-subtle" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              className="pitaara-input h-11 w-full rounded-2xl pr-4 pl-10 text-sm"
+            />
+          </div>
 
           {loadingFriends ? (
-            <p className="py-6 text-center text-sm text-muted">{t.loading}</p>
+            <p className="py-6 text-center text-sm font-medium text-muted">{t.loading}</p>
           ) : filteredFriends.length === 0 ? (
-            <p className="pitaara-card rounded-3xl p-4 text-center text-sm text-muted">
+            <p className="pitaara-card rounded-2xl p-4 text-center text-sm text-muted">
               {t.noFriendsYet}
             </p>
           ) : (
@@ -301,25 +318,31 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
                     key={friend.user_id}
                     type="button"
                     onClick={() => toggleUsername(friend.username)}
-                    className="pitaara-card flex w-full items-center justify-between gap-3 rounded-3xl px-4 py-3 text-left transition active:scale-[0.99]"
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[22px] border px-4 py-3 text-left transition-all active:scale-[0.985] ${
+                      checked
+                        ? "border-plum/40 bg-primary-soft/60 shadow-xs"
+                        : "pitaara-card-interactive"
+                    }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <AvatarCircle name={friend.name} photoUrl={friend.photo_url} />
-                      <div>
-                        <p className="text-base font-bold text-ink">{friend.name}</p>
-                        <p className="text-xs font-medium text-muted">
+                      <div className="min-w-0">
+                        <p className="truncate font-title text-[15px] font-bold text-ink">
+                          {friend.name}
+                        </p>
+                        <p className="truncate text-xs font-medium text-muted">
                           @{friend.username} · {languageLabel(friend.language, lang)}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.8px] transition-all ${
                         checked
-                          ? "border-plum bg-plum text-white"
-                          : "border-ink/40 bg-white"
+                          ? "scale-105 border-plum bg-plum text-white"
+                          : "border-line-strong bg-white"
                       }`}
                     >
-                      {checked ? "✓" : ""}
+                      {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
                     </span>
                   </button>
                 );

@@ -44,12 +44,12 @@ export function sanitizeTelHref(phone: string | null | undefined): string | null
 }
 
 const AVATAR_COLORS = [
-  "bg-peach text-ink",
-  "bg-marigold text-ink",
-  "bg-sage text-ink",
-  "bg-[#F4B6C9] text-ink",
-  "bg-[#C7D7F5] text-ink",
-  "bg-[#F8D08B] text-ink",
+  "bg-gradient-to-br from-[#F9C0B3] to-[#EE8B79] text-[#4C1712]",
+  "bg-gradient-to-br from-[#FFE08A] to-[#F5B02B] text-[#4D2E00]",
+  "bg-gradient-to-br from-[#DCECC4] to-[#B7D48F] text-[#223B17]",
+  "bg-gradient-to-br from-[#F7C2D6] to-[#E68BAE] text-[#53112B]",
+  "bg-gradient-to-br from-[#C9DCF7] to-[#98B9EC] text-[#172B4D]",
+  "bg-gradient-to-br from-[#FCD6A5] to-[#F1A963] text-[#4D2707]",
 ];
 
 export function avatarColorClass(seed: string): string {

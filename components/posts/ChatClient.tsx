@@ -3,6 +3,20 @@
 import Link from "next/link";
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CopyIcon,
+  GaugeIcon,
+  GlobeIcon,
+  ImageIcon,
+  MessageIcon,
+  MicIcon,
+  PhoneIcon,
+  SendIcon,
+  UsersIcon,
+} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { RecordModal } from "@/components/record/RecordModal";
@@ -71,7 +85,6 @@ export function ChatClient({
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [slowMode, setSlowMode] = useState(false);
 
-  // Composer states
   const [typeOpen, setTypeOpen] = useState(false);
   const [textBody, setTextBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -280,32 +293,33 @@ export function ChatClient({
   const latestOtherPost = [...posts].reverse().find((p) => !p.is_mine) ?? null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] flex-col gap-3 pb-24">
-      {/* Header matching div-5.png & div-6.png */}
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-h-[calc(100dvh-5rem)] flex-col gap-3.5 pb-28">
+      {/* Sticky Frosted Header */}
+      <header className="pitaara-glass sticky top-3 z-20 flex items-center justify-between gap-2.5 rounded-[24px] px-2.5 py-2 shadow-[0_8px_24px_-12px_rgba(34,20,26,0.16)]">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href="/people"
             aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-ink shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-xs transition hover:text-plum active:scale-95"
           >
-            ‹
+            <ChevronLeftIcon className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate font-heading text-3xl leading-tight text-plum">
+            <h1 className="truncate font-title text-[1.15rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">
               {circleName}
             </h1>
             {circleType === "direct" ? (
-              <p className="truncate text-xs font-semibold text-ink">
+              <p className="truncate text-[11.5px] font-semibold text-muted">
                 {languageLabel(otherMember?.language, lang)}
               </p>
             ) : (
               <button
                 type="button"
                 onClick={() => setMembersOpen((o) => !o)}
-                className="text-xs font-semibold text-ink underline decoration-ink/30 underline-offset-2"
+                className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-plum hover:underline"
               >
-                {t.tapForMembers(members.length)}
+                <UsersIcon className="h-3 w-3" />
+                <span>{t.tapForMembers(members.length)}</span>
               </button>
             )}
           </div>
@@ -315,79 +329,89 @@ export function ChatClient({
           <a
             href={directTelHref}
             aria-label={`${t.call} ${circleName}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-plum text-lg text-white shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-plum text-white shadow-xs transition hover:bg-plum-hover active:scale-95"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-              <path d="M6.6 10.8a15.3 15.3 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.22 2.21Z" />
-            </svg>
+            <PhoneIcon className="h-4 w-4" />
           </a>
         ) : null}
       </header>
 
       {/* Group members drawer */}
       {membersOpen && circleType !== "direct" ? (
-        <div className="pitaara-card space-y-3 rounded-3xl p-4 text-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-ink">{t.membersTitle}</h2>
+        <div className="pitaara-card animate-pitaara-fade-up space-y-3 rounded-[26px] p-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-title font-bold text-ink">{t.membersTitle}</h2>
             <button
               type="button"
               onClick={() => void copyInvite()}
-              className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-plum"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-bold text-plum transition hover:bg-[#F3D5E4]"
             >
-              {copied ? t.copied : t.copyInvite}
+              <CopyIcon className="h-3.5 w-3.5" />
+              <span>{copied ? t.copied : t.copyInvite}</span>
             </button>
           </div>
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-line">
             {members.map((m) => (
-              <li key={m.user_id} className="flex items-center justify-between">
+              <li key={m.user_id} className="flex items-center justify-between py-2">
                 <span className="font-semibold text-ink">{m.name}</span>
-                <span className="text-xs text-muted">@{m.username}</span>
+                <span className="text-xs font-medium text-muted">@{m.username}</span>
               </li>
             ))}
           </ul>
-          <form onSubmit={handleInviteByUsername} className="flex gap-2">
+          <form onSubmit={handleInviteByUsername} className="flex gap-2 pt-1">
             <input
               type="text"
               value={inviteUsername}
               onChange={(e) => setInviteUsername(e.target.value.toLowerCase())}
               placeholder={t.inviteByUsername}
-              className="h-10 flex-1 rounded-xl border border-line-strong bg-white px-3 text-sm"
+              className="pitaara-input h-10 flex-1 rounded-xl px-3 text-sm"
             />
             <button
               type="submit"
-              className="rounded-xl bg-plum px-3 text-xs font-bold text-white"
+              className="cursor-pointer rounded-xl bg-plum px-4 text-xs font-bold text-white shadow-xs"
             >
               Add
             </button>
           </form>
-          {inviteStatus ? <p className="text-xs font-semibold text-green">{inviteStatus}</p> : null}
+          {inviteStatus ? <p className="text-xs font-bold text-green">{inviteStatus}</p> : null}
         </div>
       ) : null}
 
-      {/* Marigold Pitaara banner for group chats (div-5.png) */}
+      {/* Weekly Pitaara Banner */}
       {circleType !== "direct" ? (
         <Link
           href={`/recap?circle_id=${circleId}`}
-          className="flex items-center justify-between rounded-2xl bg-marigold px-4 py-3 text-sm font-bold text-ink shadow-sm"
+          className="pitaara-hero-box flex items-center justify-between gap-3 rounded-[22px] px-4 py-3 text-[#2E1A00] transition hover:-translate-y-0.5 active:scale-[0.985]"
         >
-          <span>
-            {t.pitaaraTitle} {t.opensLabel(formatRecapShort(recapDay, recapTime)).toLowerCase()} ·{" "}
-            {waitingCount} inside ›
-          </span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/75 text-plum">
+              <ClockIcon className="h-4 w-4" />
+            </span>
+            <p className="truncate text-[13px] font-bold">
+              {t.pitaaraTitle} {t.opensLabel(formatRecapShort(recapDay, recapTime)).toLowerCase()} ·{" "}
+              {waitingCount} inside
+            </p>
+          </div>
+          <ChevronRightIcon className="h-4 w-4 shrink-0" />
         </Link>
       ) : null}
 
       {error ? <Message tone="error">{error}</Message> : null}
 
-      {/* Bubbles */}
+      {/* Chat Thread */}
       {loading ? (
-        <p className="py-12 text-center text-sm font-bold text-muted">{t.loading}</p>
+        <p className="py-12 text-center text-sm font-semibold text-muted">{t.loading}</p>
       ) : posts.length === 0 ? (
-        <div className="pitaara-card rounded-3xl p-6 text-center text-sm text-muted">
-          {t.noChatsYet}
+        <div className="pitaara-card flex flex-col items-center gap-2 rounded-[26px] px-5 py-10 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-plum">
+            <MicIcon className="h-6 w-6" />
+          </span>
+          <p className="max-w-[260px] text-sm font-medium text-muted">
+            {t.noChatsYet}
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 pt-1">
           {posts.map((post) => {
             const tr = translations[post.id];
             const showOrig = Boolean(showOriginal[post.id]);
@@ -401,25 +425,37 @@ export function ChatClient({
                 className={`flex flex-col ${post.is_mine ? "items-end" : "items-start"}`}
               >
                 <div
-                  className={`max-w-[85%] space-y-2 rounded-3xl p-3.5 shadow-sm ${
+                  className={`max-w-[85%] space-y-2 rounded-[24px] p-3.5 shadow-[0_4px_14px_-6px_rgba(34,20,26,0.12)] ${
                     post.is_mine
-                      ? "bg-bubble-you text-ink"
-                      : "bg-white text-ink"
+                      ? "rounded-br-md border border-[#EDCA77]/50 bg-gradient-to-br from-[#FFF0C2] to-[#FCE29E] text-ink"
+                      : "rounded-bl-md border border-line bg-white text-ink"
                   }`}
                 >
-                  <p className="text-xs font-bold text-green">
-                    {post.is_mine ? "You" : post.sender?.name ?? "Member"}
-                    {post.status === "draft" ? " · Draft" : ""}
-                    {post.delivery === "recap" ? " · Pitaara" : ""}
-                  </p>
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                    <span className={post.is_mine ? "text-[#6E4500]" : "text-plum"}>
+                      {post.is_mine ? "You" : post.sender?.name ?? "Member"}
+                    </span>
+                    {post.status === "draft" ? (
+                      <span className="rounded-full bg-white/75 px-2 py-0.5 text-[10px] text-muted">
+                        Draft
+                      </span>
+                    ) : null}
+                    {post.delivery === "recap" ? (
+                      <span className="rounded-full bg-plum/10 px-2 py-0.5 text-[10px] text-plum">
+                        Pitaara
+                      </span>
+                    ) : null}
+                  </div>
 
                   {post.photo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={post.photo_url}
-                      alt={post.original_text || "Shared photo"}
-                      className="max-h-56 w-full rounded-2xl object-cover"
-                    />
+                    <div className="pitaara-polaroid rounded-2xl">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={post.photo_url}
+                        alt={post.original_text || "Shared photo"}
+                        className="max-h-56 w-full rounded-xl object-cover"
+                      />
+                    </div>
                   ) : null}
 
                   <div className="flex items-center gap-2.5">
@@ -431,7 +467,7 @@ export function ChatClient({
                       />
                     ) : null}
                     {displayText ? (
-                      <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-ink">
+                      <p className="whitespace-pre-wrap text-[14.5px] font-medium leading-relaxed text-ink">
                         {displayText}
                       </p>
                     ) : null}
@@ -443,52 +479,55 @@ export function ChatClient({
         </div>
       )}
 
-      {/* Direct chat quick-actions row matching div-6.png */}
+      {/* Direct chat helper chips */}
       {circleType === "direct" ? (
-        <div className="grid grid-cols-3 gap-2 pt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <button
             type="button"
             disabled={!latestOtherPost || translatingId === latestOtherPost?.id}
             onClick={() => latestOtherPost && void handleTranslate(latestOtherPost)}
-            className="flex min-h-[48px] items-center justify-center rounded-full border-2 border-plum bg-white px-2 text-center text-xs font-bold leading-tight text-plum disabled:opacity-45"
+            className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line-strong bg-white px-3 text-xs font-bold text-plum shadow-xs transition hover:border-plum/40 hover:bg-primary-soft disabled:opacity-45"
           >
-            {latestOtherPost && translatingId === latestOtherPost.id
-              ? t.translating
-              : latestOtherPost &&
-                translations[latestOtherPost.id] &&
-                !showOriginal[latestOtherPost.id]
-              ? t.seeOriginal
-              : t.inMyLanguage}
+            <GlobeIcon className="h-3.5 w-3.5" />
+            <span>
+              {latestOtherPost && translatingId === latestOtherPost.id
+                ? t.translating
+                : latestOtherPost &&
+                  translations[latestOtherPost.id] &&
+                  !showOriginal[latestOtherPost.id]
+                ? t.seeOriginal
+                : t.inMyLanguage}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setSlowMode((s) => !s)}
-            className={`flex min-h-[48px] items-center justify-center rounded-full border-2 border-plum px-2 text-xs font-bold transition ${
-              slowMode ? "bg-primary-soft text-plum" : "bg-white text-plum"
+            className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-bold shadow-xs transition ${
+              slowMode
+                ? "border-plum/40 bg-primary-soft text-plum"
+                : "border-line-strong bg-white text-ink hover:border-plum/30"
             }`}
           >
-            {slowMode ? t.normalSpeed : t.slower}
+            <GaugeIcon className="h-3.5 w-3.5" />
+            <span>{slowMode ? t.normalSpeed : t.slower}</span>
           </button>
           {directTelHref ? (
             <a
               href={directTelHref}
-              className="flex min-h-[48px] items-center justify-center rounded-full bg-plum px-2 text-center text-xs font-bold leading-tight text-white shadow-sm"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-plum px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-plum-hover"
             >
-              {t.call} {circleName}
+              <PhoneIcon className="h-3.5 w-3.5" />
+              <span>{t.call}</span>
             </a>
-          ) : (
-            <span className="flex min-h-[48px] items-center justify-center rounded-full bg-plum/30 px-2 text-center text-[11px] font-bold text-white">
-              {t.noPhone}
-            </span>
-          )}
+          ) : null}
         </div>
       ) : null}
 
-      {/* Inline text composer */}
+      {/* Inline text composer tray */}
       {typeOpen ? (
         <form
           onSubmit={handleSendText}
-          className="fixed right-0 bottom-[78px] left-0 z-30 mx-auto flex max-w-[390px] items-center gap-2 bg-cream/95 px-3 py-2.5 shadow-md"
+          className="pitaara-glass fixed right-0 bottom-[88px] left-0 z-30 mx-auto flex max-w-[430px] items-center gap-2 rounded-t-[26px] px-4 py-3 shadow-[0_-10px_30px_-10px_rgba(34,20,26,0.16)]"
         >
           <input
             type="text"
@@ -496,23 +535,28 @@ export function ChatClient({
             value={textBody}
             onChange={(e) => setTextBody(e.target.value)}
             placeholder={t.sendTextPlaceholder}
-            className="h-11 flex-1 rounded-full border-2 border-plum bg-white px-4 text-sm text-ink"
+            className="pitaara-input h-11 flex-1 rounded-full px-4 text-sm"
           />
           <button
             type="submit"
             disabled={sending || !textBody.trim()}
-            className="h-11 rounded-full bg-plum px-5 text-sm font-bold text-white disabled:opacity-50"
+            aria-label={t.send}
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-plum text-white shadow-sm transition hover:bg-plum-hover active:scale-95 disabled:opacity-45"
           >
-            {t.send}
+            <SendIcon className="h-4 w-4" />
           </button>
         </form>
       ) : null}
 
-      {/* Fixed bottom action bar matching div-5.png & div-6.png */}
-      <div className="fixed right-0 bottom-0 left-0 z-20 mx-auto max-w-[390px] bg-nav-bg px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.7rem)] shadow-[0_-4px_16px_rgba(43,26,31,0.08)]">
-        <div className="grid grid-cols-[auto_1fr_1.2fr] items-center gap-2">
-          <label className="flex min-h-[48px] cursor-pointer items-center justify-center rounded-full border-2 border-plum bg-white px-4 text-sm font-bold text-plum">
-            {t.photo}
+      {/* Floating Glass Action Bar */}
+      <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-20 mx-auto max-w-[430px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]">
+        <div className="pitaara-glass pointer-events-auto grid grid-cols-[auto_auto_1fr] items-center gap-2 rounded-[26px] p-2 shadow-[0_14px_38px_-10px_rgba(34,20,26,0.22)]">
+          <label
+            aria-label={t.photo}
+            className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-line-strong bg-white px-3.5 text-xs font-bold text-ink shadow-xs transition hover:border-plum/30 hover:text-plum active:scale-95"
+          >
+            <ImageIcon className="h-4 w-4" />
+            <span className="hidden xs:inline">{t.photo}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -523,16 +567,22 @@ export function ChatClient({
           <button
             type="button"
             onClick={() => setTypeOpen((o) => !o)}
-            className="flex min-h-[48px] items-center justify-center rounded-full border-2 border-plum bg-white px-4 text-sm font-bold text-plum"
+            className={`flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-3.5 text-xs font-bold shadow-xs transition active:scale-95 ${
+              typeOpen
+                ? "border-plum/40 bg-primary-soft text-plum"
+                : "border-line-strong bg-white text-ink hover:border-plum/30 hover:text-plum"
+            }`}
           >
-            {t.type}
+            <MessageIcon className="h-4 w-4" />
+            <span>{t.type}</span>
           </button>
           <button
             type="button"
             onClick={() => setRecordOpen(true)}
-            className="flex min-h-[48px] items-center justify-center rounded-full bg-plum px-4 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#E5205A] to-[#9B1D56] px-4 text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(155,29,86,0.55)] transition hover:brightness-105 active:scale-[0.975]"
           >
-            {t.holdToTalk}
+            <MicIcon className="h-4 w-4 stroke-[2.2]" />
+            <span>{t.holdToTalk}</span>
           </button>
         </div>
       </div>

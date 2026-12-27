@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BigButton } from "@/components/BigButton";
+import { LogOutIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 
 export function LogoutButton() {
@@ -32,9 +32,15 @@ export function LogoutButton() {
   return (
     <div className="space-y-3">
       {error ? <Message tone="error">{error}</Message> : null}
-      <BigButton variant="secondary" onClick={handleLogout} disabled={loading}>
-        {loading ? "Logging out..." : "Log out"}
-      </BigButton>
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={loading}
+        className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-danger/25 bg-danger-soft/65 px-5 text-[14.5px] font-bold text-[#9F1239] transition hover:bg-danger-soft active:scale-[0.98] disabled:opacity-55"
+      >
+        <LogOutIcon className="h-4 w-4" />
+        <span>{loading ? "Logging out..." : "Log out"}</span>
+      </button>
     </div>
   );
 }

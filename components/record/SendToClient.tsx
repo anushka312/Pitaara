@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  GiftBoxIcon,
+  SearchIcon,
+  SendIcon,
+} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
@@ -112,11 +119,11 @@ export function SendToClient({
   }, [circles]);
 
   const query = search.trim().toLowerCase();
-  const filteredFriends = directCircles.filter((f) =>
-    !query || f.label.toLowerCase().includes(query)
+  const filteredFriends = directCircles.filter(
+    (f) => !query || f.label.toLowerCase().includes(query)
   );
-  const filteredGroups = groupCircles.filter((g) =>
-    !query || g.label.toLowerCase().includes(query)
+  const filteredGroups = groupCircles.filter(
+    (g) => !query || g.label.toLowerCase().includes(query)
   );
 
   function toggleSelect(id: string) {
@@ -222,78 +229,92 @@ export function SendToClient({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col justify-between gap-4">
+    <div className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-5 animate-pitaara-fade-up">
       <div className="space-y-4">
-        {/* Header matching div-8.png */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => router.back()}
             aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-ink shadow-sm"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink shadow-xs transition hover:border-plum/30 hover:text-plum active:scale-95"
           >
-            ‹
+            <ChevronLeftIcon className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="font-heading text-3xl leading-tight text-plum">
+            <h1 className="font-title text-[1.65rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
               {t.sendToTitle}
             </h1>
-            <p className="text-sm font-semibold text-ink">{t.sendToSubtitle}</p>
+            <p className="text-xs font-medium text-muted">{t.sendToSubtitle}</p>
           </div>
         </div>
 
-        {/* Delivery toggle: Send right away vs Put in Pitaara */}
-        <div className="grid grid-cols-2 gap-2 rounded-full bg-white p-1 shadow-sm">
+        {/* Sliding Delivery Toggle */}
+        <div className="relative grid grid-cols-2 rounded-2xl bg-surface-muted p-1 shadow-[inset_0_1px_2px_rgba(34,20,26,0.06)]">
+          <span
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[14px] shadow-xs transition-all duration-250 ease-out ${
+              delivery === "recap"
+                ? "translate-x-full bg-gradient-to-b from-[#FFD269] to-[#F5AA22]"
+                : "translate-x-0 bg-gradient-to-b from-[#AE2261] to-[#8C184C]"
+            }`}
+          />
           <button
             type="button"
             onClick={() => setDelivery("now")}
-            className={`min-h-[40px] rounded-full px-3 text-xs font-bold transition ${
-              delivery === "now" ? "bg-plum text-white" : "text-plum"
+            className={`relative z-10 inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] px-2 text-xs font-bold transition-colors ${
+              delivery === "now" ? "text-white" : "text-muted hover:text-ink"
             }`}
           >
-            {t.sendNowOption}
+            <SendIcon className="h-3.5 w-3.5" />
+            <span>{t.sendNowOption}</span>
           </button>
           <button
             type="button"
             onClick={() => setDelivery("recap")}
-            className={`min-h-[40px] rounded-full px-3 text-xs font-bold transition ${
-              delivery === "recap" ? "bg-marigold text-ink" : "text-ink"
+            className={`relative z-10 inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] px-2 text-xs font-bold transition-colors ${
+              delivery === "recap" ? "text-[#3E2400]" : "text-muted hover:text-ink"
             }`}
           >
-            {t.putInPitaara}
+            <GiftBoxIcon className="h-3.5 w-3.5" />
+            <span>{t.putInPitaara}</span>
           </button>
         </div>
 
-        {/* Search bar */}
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t.searchPlaceholder}
-          className="h-12 w-full rounded-full bg-white px-5 text-base text-ink shadow-sm placeholder:text-subtle"
-        />
+        {/* Search input */}
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-subtle" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="pitaara-input h-12 w-full rounded-2xl pr-4 pl-11 text-[14.5px]"
+          />
+        </div>
 
         {error ? <Message tone="error">{error}</Message> : null}
 
         {loading ? (
           <p className="py-10 text-center text-sm font-semibold text-muted">{t.loading}</p>
         ) : circles.length === 0 ? (
-          <div className="pitaara-card space-y-3 rounded-3xl p-5 text-center">
-            <p className="text-sm text-muted">{t.noFriendsYet}</p>
+          <div className="pitaara-card space-y-3 rounded-[26px] p-6 text-center">
+            <p className="text-sm font-medium text-muted">{t.noFriendsYet}</p>
             <Link
               href="/people"
-              className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-plum px-5 text-sm font-bold text-white"
+              className="inline-flex min-h-[46px] items-center justify-center rounded-2xl bg-plum px-5 text-sm font-bold text-white"
             >
               {t.peopleTitle}
             </Link>
           </div>
         ) : filteredFriends.length === 0 && filteredGroups.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">{t.noMatches}</p>
+          <p className="py-8 text-center text-sm font-medium text-muted">{t.noMatches}</p>
         ) : (
           <div className="space-y-5">
             {filteredFriends.length > 0 ? (
               <section className="space-y-2.5">
-                <h2 className="text-sm font-bold text-ink">{t.friends}</h2>
+                <h2 className="px-0.5 text-xs font-extrabold uppercase tracking-[0.1em] text-muted">
+                  {t.friends}
+                </h2>
                 {filteredFriends.map((friend) => {
                   const checked = selectedIds.includes(friend.id);
                   return (
@@ -301,23 +322,31 @@ export function SendToClient({
                       key={friend.id}
                       type="button"
                       onClick={() => toggleSelect(friend.id)}
-                      className="pitaara-card flex w-full items-center justify-between gap-3 rounded-3xl px-4 py-3 text-left transition active:scale-[0.99]"
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[24px] border px-4 py-3 text-left transition-all active:scale-[0.985] ${
+                        checked
+                          ? "border-plum/40 bg-primary-soft/65 shadow-xs"
+                          : "pitaara-card-interactive"
+                      }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <AvatarCircle name={friend.label} photoUrl={friend.photoUrl} />
-                        <div>
-                          <p className="text-base font-bold text-ink">{friend.label}</p>
-                          <p className="text-xs font-medium text-muted">{friend.sublabel}</p>
+                        <div className="min-w-0">
+                          <p className="truncate font-title text-[15.5px] font-bold text-ink">
+                            {friend.label}
+                          </p>
+                          <p className="truncate text-xs font-medium text-muted">
+                            {friend.sublabel}
+                          </p>
                         </div>
                       </div>
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.8px] transition-all ${
                           checked
-                            ? "border-plum bg-plum text-white"
-                            : "border-ink/40 bg-white"
+                            ? "scale-105 border-plum bg-plum text-white"
+                            : "border-line-strong bg-white"
                         }`}
                       >
-                        {checked ? "✓" : ""}
+                        {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
                       </span>
                     </button>
                   );
@@ -327,7 +356,9 @@ export function SendToClient({
 
             {filteredGroups.length > 0 ? (
               <section className="space-y-2.5">
-                <h2 className="text-sm font-bold text-ink">{t.groups}</h2>
+                <h2 className="px-0.5 text-xs font-extrabold uppercase tracking-[0.1em] text-muted">
+                  {t.groups}
+                </h2>
                 {filteredGroups.map((group) => {
                   const checked = selectedIds.includes(group.id);
                   return (
@@ -335,23 +366,31 @@ export function SendToClient({
                       key={group.id}
                       type="button"
                       onClick={() => toggleSelect(group.id)}
-                      className="pitaara-card flex w-full items-center justify-between gap-3 rounded-3xl px-4 py-3 text-left transition active:scale-[0.99]"
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[24px] border px-4 py-3 text-left transition-all active:scale-[0.985] ${
+                        checked
+                          ? "border-plum/40 bg-primary-soft/65 shadow-xs"
+                          : "pitaara-card-interactive"
+                      }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <AvatarCircle name={group.label} />
-                        <div>
-                          <p className="text-base font-bold text-ink">{group.label}</p>
-                          <p className="text-xs font-medium text-muted">{group.sublabel}</p>
+                        <div className="min-w-0">
+                          <p className="truncate font-title text-[15.5px] font-bold text-ink">
+                            {group.label}
+                          </p>
+                          <p className="truncate text-xs font-medium text-muted">
+                            {group.sublabel}
+                          </p>
                         </div>
                       </div>
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.8px] transition-all ${
                           checked
-                            ? "border-plum bg-plum text-white"
-                            : "border-ink/40 bg-white"
+                            ? "scale-105 border-plum bg-plum text-white"
+                            : "border-line-strong bg-white"
                         }`}
                       >
-                        {checked ? "✓" : ""}
+                        {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
                       </span>
                     </button>
                   );
@@ -364,11 +403,16 @@ export function SendToClient({
 
       <div className="pt-2">
         <BigButton
-          variant="primary"
+          variant={delivery === "recap" ? "amber" : "primary"}
           disabled={sending || selectedIds.length === 0 || !draft}
           onClick={handleSend}
         >
-          {sending ? t.sending : t.sendBtn(selectedLabel)}
+          {delivery === "recap" ? (
+            <GiftBoxIcon className="h-4 w-4" />
+          ) : (
+            <SendIcon className="h-4 w-4" />
+          )}
+          <span>{sending ? t.sending : t.sendBtn(selectedLabel)}</span>
         </BigButton>
       </div>
     </div>

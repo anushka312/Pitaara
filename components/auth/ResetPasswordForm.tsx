@@ -61,12 +61,12 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="pitaara-card space-y-4 rounded-3xl p-6">
+    <form onSubmit={handleSubmit} className="pitaara-card space-y-4 rounded-[30px] p-6">
       {error ? <Message tone="error">{error}</Message> : null}
       {notice ? <Message tone="success">{notice}</Message> : null}
 
       <div className="space-y-1.5">
-        <label htmlFor="new-password" className="block text-sm font-medium text-ink">
+        <label htmlFor="new-password" className="block text-[13px] font-bold text-ink">
           New password
         </label>
         <input
@@ -78,14 +78,14 @@ export function ResetPasswordForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="At least 8 characters"
-          className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-subtle"
+          className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
         />
       </div>
 
       <div className="space-y-1.5">
         <label
           htmlFor="confirm-password"
-          className="block text-sm font-medium text-ink"
+          className="block text-[13px] font-bold text-ink"
         >
           Confirm new password
         </label>
@@ -98,7 +98,7 @@ export function ResetPasswordForm() {
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           placeholder="Repeat your new password"
-          className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-subtle"
+          className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
         />
       </div>
 

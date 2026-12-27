@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { BigButton } from "@/components/BigButton";
+import { CameraIcon, GlobeIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 
@@ -98,30 +99,35 @@ export function OnboardingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error ? <Message tone="error">{error}</Message> : null}
-
-      {/* Clean single-step olive card (Listening Preferences removed) */}
-      <div className="rounded-[34px] bg-olive px-6 py-7 text-white shadow-[0_14px_28px_-12px_rgba(61,122,44,0.35)]">
-        <h1 className="mb-5 font-heading text-4xl leading-tight text-white">
+    <form onSubmit={handleSubmit} className="space-y-5 animate-pitaara-fade-up">
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-plum">
+          Step 1 of 1
+        </p>
+        <h1 className="font-title text-[2rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-ink">
           {t.aboutYouTitle}
         </h1>
+        <p className="text-sm font-medium text-muted">
+          Set up your profile so family &amp; friends know it&apos;s you.
+        </p>
+      </div>
 
-        <div className="space-y-3.5">
-          <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/15 p-2.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-olive">
+      {error ? <Message tone="error">{error}</Message> : null}
+
+      <div className="pitaara-card space-y-5 rounded-[30px] p-5 sm:p-6">
+        {/* Centered Avatar Upload */}
+        <div className="flex flex-col items-center gap-2 pt-1">
+          <label className="group relative cursor-pointer">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-plum/35 bg-primary-soft/55 text-plum transition group-hover:border-plum group-hover:bg-primary-soft">
               {photoPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={photoPreview} alt="Preview" className="h-full w-full object-cover" />
               ) : (
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
-                </svg>
+                <CameraIcon className="h-8 w-8" />
               )}
             </div>
-            <span className="text-sm font-semibold text-white">
-              {photoPreview ? t.changePhoto : t.addPhotoOptional}
+            <span className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full bg-plum text-white shadow-md ring-2 ring-white transition group-hover:scale-105">
+              <CameraIcon className="h-3.5 w-3.5" />
             </span>
             <input
               type="file"
@@ -130,9 +136,14 @@ export function OnboardingForm({
               className="sr-only"
             />
           </label>
+          <span className="text-xs font-bold text-muted">
+            {photoPreview ? t.changePhoto : t.addPhotoOptional}
+          </span>
+        </div>
 
-          <div className="space-y-1">
-            <label htmlFor="onb-name" className="block text-sm font-bold text-white">
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="onb-name" className="block text-[13px] font-bold text-ink">
               {t.name}
             </label>
             <input
@@ -143,32 +154,37 @@ export function OnboardingForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Anushka"
-              className="h-11 w-full rounded-xl bg-white px-3.5 text-base text-ink placeholder:text-subtle"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
             />
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="onb-username" className="block text-sm font-bold text-white">
+          <div className="space-y-1.5">
+            <label htmlFor="onb-username" className="block text-[13px] font-bold text-ink">
               {t.username}
             </label>
-            <input
-              id="onb-username"
-              type="text"
-              required
-              minLength={3}
-              maxLength={30}
-              pattern="[a-z0-9_]{3,30}"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              placeholder="anushka_k"
-              className="h-11 w-full rounded-xl bg-white px-3.5 text-base text-ink placeholder:text-subtle"
-            />
-            <p className="text-xs text-white/90">{t.usernameHint}</p>
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[15px] font-bold text-subtle">
+                @
+              </span>
+              <input
+                id="onb-username"
+                type="text"
+                required
+                minLength={3}
+                maxLength={30}
+                pattern="[a-z0-9_]{3,30}"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                placeholder="anushka_k"
+                className="pitaara-input h-12 w-full rounded-2xl pr-4 pl-8 text-[15px]"
+              />
+            </div>
+            <p className="text-xs font-medium text-subtle">{t.usernameHint}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="onb-age" className="block text-sm font-bold text-white">
+            <div className="space-y-1.5">
+              <label htmlFor="onb-age" className="block text-[13px] font-bold text-ink">
                 {t.age}
               </label>
               <input
@@ -179,19 +195,19 @@ export function OnboardingForm({
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 placeholder="25"
-                className="h-11 w-full rounded-xl bg-white px-3.5 text-base text-ink placeholder:text-subtle"
+                className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
               />
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="onb-gender" className="block text-sm font-bold text-white">
+            <div className="space-y-1.5">
+              <label htmlFor="onb-gender" className="block text-[13px] font-bold text-ink">
                 {t.gender}
               </label>
               <select
                 id="onb-gender"
                 value={gender}
                 onChange={(e) => setGender(e.target.value)}
-                className="h-11 w-full rounded-xl bg-white px-3 text-base text-ink"
+                className="pitaara-input h-12 w-full rounded-2xl px-3.5 text-[15px]"
               >
                 <option value="">Optional</option>
                 <option value="Female">Female</option>
@@ -201,8 +217,8 @@ export function OnboardingForm({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="onb-phone" className="block text-sm font-bold text-white">
+          <div className="space-y-1.5">
+            <label htmlFor="onb-phone" className="block text-[13px] font-bold text-ink">
               {t.phone}
             </label>
             <input
@@ -212,14 +228,18 @@ export function OnboardingForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+91 98765 43210"
-              className="h-11 w-full rounded-xl bg-white px-3.5 text-base text-ink placeholder:text-subtle"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
             />
-            <p className="text-xs text-white/90">{t.phoneHint}</p>
+            <p className="text-xs font-medium text-subtle">{t.phoneHint}</p>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="onb-language" className="block text-sm font-bold text-white">
-              {t.preferredLanguage}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="onb-language"
+              className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
+            >
+              <GlobeIcon className="h-3.5 w-3.5 text-plum" />
+              <span>{t.preferredLanguage}</span>
             </label>
             <select
               id="onb-language"
@@ -228,7 +248,7 @@ export function OnboardingForm({
                 setLanguage(e.target.value);
                 setLang(e.target.value);
               }}
-              className="h-11 w-full rounded-xl bg-white px-3.5 text-base text-ink"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px] font-medium"
             >
               {LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -238,13 +258,11 @@ export function OnboardingForm({
             </select>
           </div>
         </div>
-
-        <div className="mt-6">
-          <BigButton type="submit" disabled={saving} variant="primary">
-            {saving ? t.saving : t.saveAndContinue}
-          </BigButton>
-        </div>
       </div>
+
+      <BigButton type="submit" disabled={saving} variant="primary">
+        {saving ? t.saving : t.saveAndContinue}
+      </BigButton>
     </form>
   );
 }
