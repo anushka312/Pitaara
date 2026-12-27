@@ -363,7 +363,12 @@ export function RecapClient({
         <h1 className="text-center font-heading text-4xl text-plum">
           {t.lookWhatsInside}
         </h1>
-        <OpenBoxArt stage="full" className="h-52 w-56" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo.png"
+          alt="Pitaara"
+          className="h-48 w-48 object-contain"
+        />
 
         <div className="w-full space-y-2.5">
           {groups.map((group, idx) => {
@@ -597,7 +602,12 @@ export function RecapClient({
     return (
       <div className="flex min-h-[calc(100dvh-7rem)] flex-col items-center justify-between gap-4 text-center">
         <div className="w-full space-y-3">
-          <OpenBoxArt stage="full" className="mx-auto h-48 w-52" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="Pitaara"
+            className="mx-auto h-44 w-44 object-contain"
+          />
           <h1 className="font-heading text-4xl leading-tight text-plum">
             {t.thatsEveryonesWeek}
           </h1>

@@ -25,7 +25,13 @@ export default async function LoginPage({
   const initialMode = params.mode === "signup" ? "signup" : "login";
 
   return (
-    <main className="flex min-h-[calc(100dvh-6rem)] flex-col justify-center py-6">
+    <main className="flex min-h-[calc(100dvh-6rem)] flex-col justify-center gap-2 py-4">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo.png"
+        alt="Pitaara — Good things spill out."
+        className="mx-auto h-36 w-36 object-contain"
+      />
       <LoginForm
         initialMode={initialMode}
         initialError={params.error ?? null}

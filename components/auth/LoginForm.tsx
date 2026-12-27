@@ -108,9 +108,9 @@ export function LoginForm({
       {error ? <Message tone="error">{error}</Message> : null}
       {info ? <Message tone="success">{info}</Message> : null}
 
-      {/* Tilted plum card matching Group 6.png */}
-      <div className="-rotate-[1.6deg] rounded-[34px] bg-plum px-6 pt-7 pb-8 text-white shadow-[0_14px_30px_-10px_rgba(160,33,95,0.4)] transition-transform focus-within:rotate-0">
-        <div className="mb-4">
+      {/* Stable upright plum card (no tilt/focus-jump issues) */}
+      <div className="rounded-[34px] bg-plum px-6 pt-7 pb-8 text-white shadow-[0_14px_30px_-10px_rgba(160,33,95,0.38)]">
+        <div className="mb-4 flex items-center justify-between">
           <PitaaraLogo color="#FFFFFF" micColor="#FFFFFF" size="md" />
         </div>
 
@@ -123,10 +123,10 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition ${
+            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition-colors ${
               mode === "login"
                 ? "bg-white text-plum shadow-sm"
-                : "text-white/95 hover:text-white"
+                : "text-ink/70 hover:text-ink"
             }`}
           >
             {t.login}
@@ -138,10 +138,10 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition ${
+            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition-colors ${
               mode === "signup"
                 ? "bg-white text-plum shadow-sm"
-                : "text-white/95 hover:text-white"
+                : "text-ink/70 hover:text-ink"
             }`}
           >
             {t.signUp}
@@ -242,6 +242,15 @@ export function LoginForm({
           </button>
         </form>
       </div>
+
+      <p className="text-center">
+        <Link
+          href="/?replay=1"
+          className="text-xs font-bold text-plum underline underline-offset-4 hover:opacity-80"
+        >
+          Watch opening animation
+        </Link>
+      </p>
     </div>
   );
 }

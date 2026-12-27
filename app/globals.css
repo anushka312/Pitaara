@@ -53,11 +53,11 @@
 
   --color-focus: var(--pitaara-focus);
 
-  /* Typography: Baloo 2 (titles), Gochi Hand (headings), Mukta (body & Hindi) */
-  --font-title: var(--font-baloo-2), "Baloo 2", ui-rounded, system-ui, sans-serif;
-  --font-heading: var(--font-gochi-hand), "Gochi Hand", ui-rounded, cursive, sans-serif;
+  /* Typography: exact uploaded TTFs (Baloo Thambi 2, Just Another Hand, Mukta) */
+  --font-title: var(--font-baloo-thambi-2), "Baloo Thambi 2", ui-rounded, system-ui, sans-serif;
+  --font-heading: var(--font-just-another-hand), "Just Another Hand", cursive, sans-serif;
   --font-sans: var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-gochi-hand), "Gochi Hand", ui-rounded, cursive, sans-serif;
+  --font-serif: var(--font-just-another-hand), "Just Another Hand", cursive, sans-serif;
 }
 
 @layer base {

@@ -1,27 +1,38 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, Gochi_Hand, Mukta } from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { UI_LANG_COOKIE, normalizeUiLang } from "@/lib/i18n";
 import { I18nProvider } from "@/components/I18nProvider";
 import "./globals.css";
 
-const baloo2 = Baloo_2({
-  subsets: ["latin", "devanagari"],
-  weight: ["600", "700", "800"],
-  variable: "--font-baloo-2",
+const balooThambi2 = localFont({
+  src: [
+    { path: "../public/fonts/BalooThambi2-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/BalooThambi2-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../public/fonts/BalooThambi2-SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "../public/fonts/BalooThambi2-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../public/fonts/BalooThambi2-ExtraBold.ttf", weight: "800", style: "normal" },
+  ],
+  variable: "--font-baloo-thambi-2",
   display: "swap",
 });
 
-const gochiHand = Gochi_Hand({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-gochi-hand",
+const justAnotherHand = localFont({
+  src: [
+    { path: "../public/fonts/JustAnotherHand-Regular.ttf", weight: "400", style: "normal" },
+  ],
+  variable: "--font-just-another-hand",
   display: "swap",
 });
 
-const mukta = Mukta({
-  subsets: ["latin", "devanagari"],
-  weight: ["400", "500", "600", "700"],
+const mukta = localFont({
+  src: [
+    { path: "../public/fonts/Mukta-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/Mukta-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../public/fonts/Mukta-SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "../public/fonts/Mukta-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../public/fonts/Mukta-ExtraBold.ttf", weight: "800", style: "normal" },
+  ],
   variable: "--font-mukta",
   display: "swap",
 });
@@ -53,7 +64,7 @@ export default async function RootLayout({
   return (
     <html
       lang={initialLang}
-      className={`${baloo2.variable} ${gochiHand.variable} ${mukta.variable}`}
+      className={`${balooThambi2.variable} ${justAnotherHand.variable} ${mukta.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <I18nProvider initialLang={initialLang}>

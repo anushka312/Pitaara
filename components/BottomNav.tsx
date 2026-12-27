@@ -55,9 +55,14 @@ export function BottomNav({
               type="button"
               onClick={() => setRecordOpen(true)}
               aria-label={t.recordTitle}
-              className="absolute -top-6 flex h-[72px] w-[72px] items-center justify-center rounded-full bg-hot-pink text-sm font-bold text-white shadow-[0_8px_20px_rgba(223,27,91,0.38)] ring-4 ring-cream/60 transition active:scale-95 hover:brightness-105"
+              className="absolute -top-6 flex h-[72px] w-[72px] items-center justify-center rounded-full bg-hot-pink text-white shadow-[0_8px_20px_rgba(223,27,91,0.38)] ring-4 ring-cream/60 transition active:scale-95 hover:brightness-105"
             >
-              {t.navMic}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/mic-icon.png"
+                alt={t.navMic}
+                className="h-8 w-8 object-contain brightness-0 invert"
+              />
             </button>
           </div>
 
