@@ -1,67 +1,79 @@
 /*
- * Pitaara Theme File — edit colors ONCE here to re-theme the whole app.
- * Matches the Pitaara mobile-first design specs.
+ * Pitaara Design System Tokens — Warm Editorial Audio Keepsake
+ * Single source of truth for colors, surfaces, elevation, and motion.
  */
 
 :root {
-  /* Requested Pitaara palette */
-  --pitaara-cream: #fffacb;
-  --pitaara-plum: #a0215f;
-  --pitaara-plum-hover: #881a50;
-  --pitaara-marigold: #fdb022;
-  --pitaara-peach: #fe9e91;
-  --pitaara-coral: #ff6c65;
-  --pitaara-olive: #b5b23e;
-  --pitaara-green: #3d7a2c;
-  --pitaara-green-hover: #326624;
-  --pitaara-orange: #f78428;
-  --pitaara-hot-pink: #df1b5b;
-  --pitaara-pink: #eb365f;
-  --pitaara-sage: #cfe0a6;
-  --pitaara-bubble-you: #fee28a;
-  --pitaara-photo-placeholder: #e6dac2;
-  --pitaara-nav-bg: #dedad0;
-  --pitaara-ink: #2b1a1f;
+  /* Refined brand palette */
+  --pitaara-cream: #fbf6ec;
+  --pitaara-cream-deep: #f2eadb;
+  --pitaara-linen: #ece3d2;
+  --pitaara-plum: #9b1d56;
+  --pitaara-plum-hover: #7f1445;
+  --pitaara-plum-deep: #6b1039;
+  --pitaara-marigold: #f8b431;
+  --pitaara-marigold-light: #ffd269;
+  --pitaara-marigold-deep: #ea9818;
+  --pitaara-peach: #f5a698;
+  --pitaara-coral: #f05a54;
+  --pitaara-olive: #4f6f3b;
+  --pitaara-olive-dark: #3e592d;
+  --pitaara-green: #1f5c35;
+  --pitaara-green-hover: #174929;
+  --pitaara-orange: #ec7024;
+  --pitaara-hot-pink: #e5205a;
+  --pitaara-pink: #f0386b;
+  --pitaara-sage: #dce8c8;
+  --pitaara-bubble-you: #fce7b2;
+  --pitaara-photo-placeholder: #efe5d5;
+  --pitaara-nav-bg: rgba(255, 252, 246, 0.86);
+  --pitaara-ink: #22141a;
   --pitaara-white: #ffffff;
 
   /* Backward-compatible semantic aliases */
   --pitaara-yellow: var(--pitaara-marigold);
-  --pitaara-light-yellow: #feca26;
+  --pitaara-light-yellow: var(--pitaara-marigold-light);
   --pitaara-purple: var(--pitaara-plum);
   --pitaara-light-purple: #c12b68;
   --pitaara-light-green: var(--pitaara-olive);
-  --pitaara-dull-green: #9daa7e;
+  --pitaara-dull-green: #8da078;
 
   /* Surfaces */
   --pitaara-bg: var(--pitaara-cream);
   --pitaara-surface: var(--pitaara-white);
-  --pitaara-surface-muted: #fff4b8;
+  --pitaara-surface-muted: #f4ecde;
+  --pitaara-surface-warm: #fff8ea;
 
   /* Brand actions */
   --pitaara-primary: var(--pitaara-plum);
   --pitaara-primary-hover: var(--pitaara-plum-hover);
-  --pitaara-primary-soft: #f9e1ec;
+  --pitaara-primary-soft: #fae8f0;
   --pitaara-on-primary: var(--pitaara-white);
 
   --pitaara-accent: var(--pitaara-marigold);
-  --pitaara-accent-soft: #fff0b8;
+  --pitaara-accent-soft: #fff2d1;
 
   /* Text */
   --pitaara-text: var(--pitaara-ink);
-  --pitaara-text-muted: #5c454c;
-  --pitaara-text-subtle: #7e676e;
+  --pitaara-text-muted: #665259;
+  --pitaara-text-subtle: #8d7980;
 
   /* Borders */
-  --pitaara-border: #eadca8;
-  --pitaara-border-strong: #c9b98c;
+  --pitaara-border: rgba(34, 20, 26, 0.08);
+  --pitaara-border-strong: rgba(34, 20, 26, 0.14);
 
   /* Status */
   --pitaara-success: var(--pitaara-green);
-  --pitaara-success-soft: #e6f2de;
+  --pitaara-success-soft: #e6f3ea;
   --pitaara-danger: var(--pitaara-hot-pink);
-  --pitaara-danger-soft: #ffe3e7;
+  --pitaara-danger-soft: #ffe8ee;
 
-  /* Focus & shadow */
+  /* Focus & multi-layered warm shadows */
   --pitaara-focus: var(--pitaara-plum);
-  --pitaara-shadow: 0 4px 16px -6px rgba(43, 26, 31, 0.12);
+  --pitaara-shadow-xs: 0 1px 2px rgba(34, 20, 26, 0.04), 0 2px 6px rgba(34, 20, 26, 0.03);
+  --pitaara-shadow: 0 2px 6px rgba(34, 20, 26, 0.04), 0 14px 32px -14px rgba(84, 28, 52, 0.14);
+  --pitaara-shadow-lg: 0 8px 20px -6px rgba(34, 20, 26, 0.08), 0 28px 56px -18px rgba(84, 28, 52, 0.22);
+  --pitaara-shadow-plum: 0 12px 26px -8px rgba(155, 29, 86, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --pitaara-shadow-pink: 0 12px 28px -6px rgba(229, 32, 90, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  --pitaara-shadow-amber: 0 18px 36px -16px rgba(234, 152, 24, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }

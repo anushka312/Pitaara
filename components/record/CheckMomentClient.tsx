@@ -4,6 +4,14 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, useEffect, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
+import {
+  ChevronLeftIcon,
+  GiftBoxIcon,
+  ImageIcon,
+  MicIcon,
+  RefreshIcon,
+  SendIcon,
+} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { RecordModal } from "@/components/record/RecordModal";
@@ -80,35 +88,34 @@ export function CheckMomentClient() {
   }
 
   if (!hydrated) {
-    return <p className="py-16 text-center text-base font-semibold text-muted">{t.loading}</p>;
+    return <p className="py-16 text-center text-sm font-semibold text-muted">{t.loading}</p>;
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col justify-between gap-5">
+    <div className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-6 animate-pitaara-fade-up">
       <div className="space-y-4">
-        {/* Header matching div-9.png */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => router.back()}
             aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-ink shadow-sm"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink shadow-xs transition hover:border-plum/30 hover:text-plum active:scale-95"
           >
-            ‹
+            <ChevronLeftIcon className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="font-heading text-3xl leading-tight text-plum">
+            <h1 className="font-title text-[1.65rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
               {t.checkTitle}
             </h1>
-            <p className="text-sm font-semibold text-ink">{t.checkSubtitle}</p>
+            <p className="text-xs font-medium text-muted">{t.checkSubtitle}</p>
           </div>
         </div>
 
         {error ? <Message tone="error">{error}</Message> : null}
 
-        {/* Audio player + Redo pill */}
+        {/* Voice playback card */}
         {draft?.audioDataUrl ? (
-          <div className="pitaara-card flex items-center justify-between gap-3 rounded-3xl px-4 py-3">
+          <div className="pitaara-card flex items-center justify-between gap-3 rounded-[26px] px-4 py-3.5">
             <AudioPlayer
               src={draft.audioDataUrl}
               label={t.yourVoice}
@@ -117,29 +124,31 @@ export function CheckMomentClient() {
             <button
               type="button"
               onClick={() => setRedoOpen(true)}
-              className="shrink-0 rounded-full border-2 border-plum bg-white px-4 py-1.5 text-sm font-bold text-plum hover:bg-primary-soft"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 py-2 text-xs font-bold text-plum shadow-xs transition hover:border-plum/40 hover:bg-primary-soft active:scale-95"
             >
-              {t.redo}
+              <RefreshIcon className="h-3.5 w-3.5" />
+              <span>{t.redo}</span>
             </button>
           </div>
         ) : (
-          <div className="pitaara-card flex items-center justify-between gap-3 rounded-3xl px-4 py-3">
-            <p className="text-sm text-muted">{t.noDraftError}</p>
+          <div className="pitaara-card flex items-center justify-between gap-3 rounded-[26px] px-4 py-4">
+            <p className="text-xs font-medium text-muted">{t.noDraftError}</p>
             <button
               type="button"
               onClick={() => setRedoOpen(true)}
-              className="shrink-0 rounded-full border-2 border-plum bg-white px-4 py-1.5 text-sm font-bold text-plum"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-plum px-3.5 py-2 text-xs font-bold text-white shadow-xs"
             >
-              {t.navMic}
+              <MicIcon className="h-3.5 w-3.5" />
+              <span>{t.navMic}</span>
             </button>
           </div>
         )}
 
-        {/* Editable transcript with plum border */}
-        <div className="space-y-1.5">
+        {/* Editable transcript */}
+        <div className="pitaara-card space-y-2 rounded-[26px] p-4">
           <label
             htmlFor="check-transcript"
-            className="block text-sm font-bold text-ink"
+            className="block text-[13px] font-bold text-ink"
           >
             {t.transcriptLabel}
           </label>
@@ -149,53 +158,55 @@ export function CheckMomentClient() {
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
             placeholder={t.transcriptPlaceholder}
-            className="w-full rounded-3xl border-2 border-plum bg-white p-4 text-base leading-relaxed text-ink placeholder:text-subtle"
+            className="pitaara-input w-full resize-none rounded-2xl p-3.5 text-[15px] leading-relaxed"
           />
         </div>
 
-        {/* Optional photo picker matching beige rounded box in div-9.png */}
-        <label className="relative flex min-h-[150px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-3xl bg-sand text-center transition hover:brightness-95">
-          {photoDataUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoDataUrl}
-                alt="Moment preview"
-                className="max-h-60 w-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setPhotoDataUrl(null);
-                  setPhotoFilename(null);
-                }}
-                className="absolute top-3 right-3 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-plum shadow-sm"
-              >
-                {t.removePhoto}
-              </button>
-            </>
-          ) : (
-            <span className="text-sm font-semibold text-ink">
-              {t.addPhotoOptional}
+        {/* Polaroid-style photo upload */}
+        {photoDataUrl ? (
+          <div className="pitaara-polaroid relative rounded-[26px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={photoDataUrl}
+              alt="Moment preview"
+              className="max-h-60 w-full rounded-[18px] object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setPhotoDataUrl(null);
+                setPhotoFilename(null);
+              }}
+              className="absolute top-4 right-4 cursor-pointer rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-plum shadow-md"
+            >
+              {t.removePhoto}
+            </button>
+          </div>
+        ) : (
+          <label className="flex min-h-[126px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[26px] border-[1.5px] border-dashed border-plum/30 bg-white/75 px-4 text-center transition hover:border-plum/60 hover:bg-primary-soft/35">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-plum">
+              <ImageIcon className="h-5 w-5" />
             </span>
-          )}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={handlePhotoPick}
-            className="sr-only"
-          />
-        </label>
+            <span className="text-sm font-bold text-ink">{t.addPhotoOptional}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handlePhotoPick}
+              className="sr-only"
+            />
+          </label>
+        )}
       </div>
 
-      {/* Bottom full-width actions matching div-9.png */}
-      <div className="space-y-3 pt-2">
+      {/* Bottom dual actions */}
+      <div className="space-y-2.5 pt-2">
         <BigButton variant="primary" onClick={() => proceed("now")}>
-          {t.sendToSomeone}
+          <SendIcon className="h-4 w-4" />
+          <span>{t.sendToSomeone}</span>
         </BigButton>
-        <BigButton variant="outline" onClick={() => proceed("recap")}>
-          {t.putInPitaara}
+        <BigButton variant="amber" onClick={() => proceed("recap")}>
+          <GiftBoxIcon className="h-4 w-4" />
+          <span>{t.putInPitaara}</span>
         </BigButton>
       </div>
 

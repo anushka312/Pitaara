@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
+import { BookmarkIcon, ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
@@ -53,43 +54,53 @@ export function SavedClient() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
+    <div className="space-y-5 animate-pitaara-fade-up">
+      <header className="flex items-center gap-3 pt-1">
         <Link
           href="/settings"
           aria-label={t.back}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold text-ink shadow-sm"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink shadow-xs transition hover:border-plum/30 hover:text-plum active:scale-95"
         >
-          ‹
+          <ChevronLeftIcon className="h-5 w-5" />
         </Link>
-        <h1 className="font-title text-3xl font-extrabold text-green">
-          {t.savedMoments}
-        </h1>
-      </div>
+        <div>
+          <h1 className="font-title text-[1.7rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">
+            {t.savedMoments}
+          </h1>
+          <p className="text-xs font-medium text-muted">
+            Keepsake moments you saved to revisit anytime
+          </p>
+        </div>
+      </header>
 
       {error ? <Message tone="error">{error}</Message> : null}
 
       {loading ? (
-        <p className="py-12 text-center text-sm font-bold text-muted">{t.loading}</p>
+        <p className="py-12 text-center text-sm font-semibold text-muted">{t.loading}</p>
       ) : saves.length === 0 ? (
-        <div className="pitaara-card rounded-3xl p-6 text-center text-sm text-muted">
-          {t.noSavedYet}
+        <div className="pitaara-card flex flex-col items-center gap-2.5 rounded-[28px] px-6 py-10 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-[#6B3B00]">
+            <BookmarkIcon className="h-6 w-6" />
+          </span>
+          <p className="max-w-[260px] text-sm font-medium leading-relaxed text-muted">
+            {t.noSavedYet}
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {saves.map((post) => (
-            <article key={post.id} className="pitaara-card space-y-3 rounded-3xl p-4">
+            <article key={post.id} className="pitaara-card space-y-3.5 rounded-[28px] p-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <AvatarCircle name={post.sender?.name ?? "Member"} size="sm" />
-                  <div>
-                    <p className="font-heading text-xl leading-tight text-green">
+                  <div className="min-w-0">
+                    <p className="truncate font-title text-[15px] font-bold leading-tight text-ink">
                       {post.sender?.name ?? "Member"}
                     </p>
                     {post.circle ? (
                       <Link
                         href={`/chat/${post.circle.id}`}
-                        className="text-xs font-semibold text-muted underline"
+                        className="text-xs font-semibold text-plum hover:underline"
                       >
                         {post.circle.name || post.circle.type}
                       </Link>
@@ -99,27 +110,32 @@ export function SavedClient() {
                 <button
                   type="button"
                   onClick={() => void removeSave(post.id)}
-                  className="rounded-full bg-marigold/35 px-3 py-1 text-xs font-bold text-ink"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-bold text-[#6B3B00] transition hover:bg-marigold/50"
                 >
-                  {t.saved}
+                  <BookmarkIcon filled className="h-3 w-3" />
+                  <span>{t.saved}</span>
                 </button>
               </div>
 
               {post.photo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={post.photo_url}
-                  alt={post.original_text || "Saved photo"}
-                  className="max-h-60 w-full rounded-2xl object-cover"
-                />
+                <div className="pitaara-polaroid rounded-2xl">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={post.photo_url}
+                    alt={post.original_text || "Saved photo"}
+                    className="max-h-60 w-full rounded-xl object-cover"
+                  />
+                </div>
               ) : null}
 
               {post.audio_url ? (
-                <AudioPlayer src={post.audio_url} variant="waveform" />
+                <div className="rounded-2xl bg-surface-warm p-2.5">
+                  <AudioPlayer src={post.audio_url} variant="waveform" />
+                </div>
               ) : null}
 
               {post.original_text ? (
-                <p className="text-sm font-medium leading-relaxed text-ink">
+                <p className="text-[14.5px] font-medium leading-relaxed text-ink">
                   {post.original_text}
                 </p>
               ) : null}

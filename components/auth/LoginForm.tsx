@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { BigButton } from "@/components/BigButton";
+import { PlayIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
-import { PitaaraLogo } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "@/lib/auth/errors";
@@ -108,14 +109,15 @@ export function LoginForm({
       {error ? <Message tone="error">{error}</Message> : null}
       {info ? <Message tone="success">{info}</Message> : null}
 
-      {/* Stable upright plum card (no tilt/focus-jump issues) */}
-      <div className="rounded-[34px] bg-plum px-6 pt-7 pb-8 text-white shadow-[0_14px_30px_-10px_rgba(160,33,95,0.38)]">
-        <div className="mb-4 flex items-center justify-between">
-          <PitaaraLogo color="#FFFFFF" micColor="#FFFFFF" size="md" />
-        </div>
-
-        {/* login | sign up pill toggle */}
-        <div className="mb-6 flex rounded-full bg-[#D9D9D9] p-1">
+      <div className="pitaara-card animate-pitaara-fade-up rounded-[30px] p-5 sm:p-6">
+        {/* Sliding segmented control */}
+        <div className="relative mb-6 grid grid-cols-2 rounded-2xl bg-surface-muted p-1">
+          <span
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[14px] bg-white shadow-[0_2px_8px_rgba(34,20,26,0.09)] transition-transform duration-250 ease-out ${
+              mode === "signup" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
           <button
             type="button"
             onClick={() => {
@@ -123,10 +125,8 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition-colors ${
-              mode === "login"
-                ? "bg-white text-plum shadow-sm"
-                : "text-ink/70 hover:text-ink"
+            className={`relative z-10 min-h-[42px] cursor-pointer rounded-[14px] text-sm font-bold capitalize transition-colors ${
+              mode === "login" ? "text-plum" : "text-muted hover:text-ink"
             }`}
           >
             {t.login}
@@ -138,10 +138,8 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition-colors ${
-              mode === "signup"
-                ? "bg-white text-plum shadow-sm"
-                : "text-ink/70 hover:text-ink"
+            className={`relative z-10 min-h-[42px] cursor-pointer rounded-[14px] text-sm font-bold capitalize transition-colors ${
+              mode === "signup" ? "text-plum" : "text-muted hover:text-ink"
             }`}
           >
             {t.signUp}
@@ -150,7 +148,10 @@ export function LoginForm({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="auth-email" className="block text-base font-bold text-white">
+            <label
+              htmlFor="auth-email"
+              className="block text-[13px] font-bold tracking-tight text-ink"
+            >
               {t.email}
             </label>
             <input
@@ -161,19 +162,22 @@ export function LoginForm({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="name@example.com"
-              className="h-12 w-full rounded-xl bg-white px-4 text-base text-ink placeholder:text-subtle"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="auth-password" className="block text-base font-bold text-white">
+              <label
+                htmlFor="auth-password"
+                className="block text-[13px] font-bold tracking-tight text-ink"
+              >
                 {t.password}
               </label>
               {mode === "login" ? (
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-semibold text-white/90 underline underline-offset-2 hover:text-white"
+                  className="text-xs font-bold text-plum hover:underline underline-offset-4"
                 >
                   {t.forgotPassword}
                 </Link>
@@ -188,16 +192,19 @@ export function LoginForm({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={
-                mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "••••••••"
+                mode === "signup"
+                  ? `At least ${MIN_PASSWORD_LENGTH} characters`
+                  : "••••••••"
               }
-              className="h-12 w-full rounded-xl bg-white px-4 text-base text-ink placeholder:text-subtle"
+              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
             />
           </div>
 
-          <button
+          <BigButton
             type="submit"
+            variant="primary"
             disabled={loading || googleLoading}
-            className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-marigold px-4 text-base font-bold text-ink shadow-sm transition hover:brightness-95 active:scale-[0.98] disabled:opacity-60"
+            className="mt-2 capitalize"
           >
             {loading
               ? mode === "signup"
@@ -206,17 +213,23 @@ export function LoginForm({
               : mode === "signup"
               ? t.signUp
               : t.login}
-          </button>
+          </BigButton>
 
-          <p className="py-1 text-center text-sm font-bold text-white">{t.or}</p>
+          <div className="flex items-center gap-3 py-1">
+            <span className="h-px flex-1 bg-line-strong" />
+            <span className="text-[11px] font-bold uppercase tracking-widest text-subtle">
+              {t.or}
+            </span>
+            <span className="h-px flex-1 bg-line-strong" />
+          </div>
 
           <button
             type="button"
             disabled={loading || googleLoading}
             onClick={handleGoogleLogin}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-base font-bold text-ink shadow-sm transition hover:bg-cream active:scale-[0.98] disabled:opacity-60"
+            className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-line-strong bg-white px-4 text-[14.5px] font-bold text-ink shadow-[0_2px_8px_-3px_rgba(34,20,26,0.08)] transition-all hover:bg-surface-warm hover:border-ink/25 active:scale-[0.98] disabled:opacity-55"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
               <path
                 fill="#4285F4"
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
@@ -243,14 +256,15 @@ export function LoginForm({
         </form>
       </div>
 
-      <p className="text-center">
+      <div className="flex justify-center">
         <Link
           href="/?replay=1"
-          className="text-xs font-bold text-plum underline underline-offset-4 hover:opacity-80"
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/70 px-4 py-2 text-xs font-bold text-plum shadow-xs transition hover:bg-white hover:border-plum/30"
         >
-          Watch opening animation
+          <PlayIcon className="h-3 w-3" />
+          <span>Watch opening animation</span>
         </Link>
-      </p>
+      </div>
     </div>
   );
 }

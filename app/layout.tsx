@@ -1,19 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { UI_LANG_COOKIE, normalizeUiLang } from "@/lib/i18n";
 import { I18nProvider } from "@/components/I18nProvider";
 import "./globals.css";
 
-const balooThambi2 = localFont({
-  src: [
-    { path: "../public/fonts/BalooThambi2-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../public/fonts/BalooThambi2-Medium.ttf", weight: "500", style: "normal" },
-    { path: "../public/fonts/BalooThambi2-SemiBold.ttf", weight: "600", style: "normal" },
-    { path: "../public/fonts/BalooThambi2-Bold.ttf", weight: "700", style: "normal" },
-    { path: "../public/fonts/BalooThambi2-ExtraBold.ttf", weight: "800", style: "normal" },
-  ],
-  variable: "--font-baloo-thambi-2",
+const bricolageGrotesque = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
@@ -50,7 +53,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FFFACB",
+  themeColor: "#FBF6EC",
 };
 
 export default async function RootLayout({
@@ -64,11 +67,11 @@ export default async function RootLayout({
   return (
     <html
       lang={initialLang}
-      className={`${balooThambi2.variable} ${justAnotherHand.variable} ${mukta.variable}`}
+      className={`${bricolageGrotesque.variable} ${plusJakartaSans.variable} ${justAnotherHand.variable} ${mukta.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <I18nProvider initialLang={initialLang}>
-          <div className="relative mx-auto min-h-dvh w-full max-w-[390px] bg-bg px-4 pt-6 pb-28 shadow-[0_0_40px_rgba(43,26,31,0.08)]">
+          <div className="pitaara-shell relative mx-auto min-h-dvh w-full max-w-[430px] overflow-x-clip px-5 pt-5 pb-32 shadow-[0_0_80px_rgba(34,20,26,0.09)] sm:my-0 sm:border-x sm:border-line">
             {children}
           </div>
         </I18nProvider>

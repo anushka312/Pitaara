@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
+import { BookmarkIcon, GlobeIcon, MessageIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
+import { AvatarCircle } from "@/components/PitaaraArt";
 import type { PostDelivery, PostKind, PostStatus } from "@/lib/types";
 
 export interface PostItem {
@@ -166,37 +169,42 @@ export function PostCard({
     }
   }
 
+  const authorName = post.is_mine ? "You" : post.sender?.name ?? "Member";
+
   return (
     <article
-      className={`pitaara-card space-y-3 rounded-3xl p-4 ${
-        post.status === "draft" ? "border-dashed border-accent" : ""
+      className={`pitaara-card space-y-3.5 rounded-[26px] p-4 ${
+        post.status === "draft" ? "border-dashed border-marigold-deep" : ""
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-ink">
-            {post.is_mine ? "You" : post.sender?.name ?? "Member"}
-          </span>
-          {showCircleLink && post.circle ? (
-            <Link
-              href={`/chat/${post.circle.id}`}
-              className="rounded-full bg-surface-muted px-2 py-0.5 font-medium text-muted hover:text-primary"
-            >
-              {post.circle.type === "direct"
-                ? "Direct"
-                : post.circle.name || post.circle.type}
-            </Link>
-          ) : null}
+        <div className="flex items-center gap-2.5">
+          <AvatarCircle name={authorName} size="sm" />
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-title text-sm font-bold text-ink">
+              {authorName}
+            </span>
+            {showCircleLink && post.circle ? (
+              <Link
+                href={`/chat/${post.circle.id}`}
+                className="rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted hover:text-plum"
+              >
+                {post.circle.type === "direct"
+                  ? "Direct"
+                  : post.circle.name || post.circle.type}
+              </Link>
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+        <div className="flex items-center gap-1.5 text-[10.5px] font-bold">
           {post.status === "draft" ? (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-ink">
-              Draft (only you)
+            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[#6B3B00]">
+              Draft
             </span>
           ) : null}
           {post.delivery === "recap" ? (
-            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">
+            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-plum">
               Weekly box
             </span>
           ) : null}
@@ -204,9 +212,9 @@ export function PostCard({
       </div>
 
       {post.reply_preview ? (
-        <div className="rounded-2xl border-l-3 border-accent bg-surface-muted px-3 py-2 text-xs text-muted">
+        <div className="rounded-2xl border-l-[3px] border-marigold bg-surface-warm px-3 py-2 text-xs text-muted">
           Replying to:{" "}
-          <span className="text-ink">
+          <span className="font-medium text-ink">
             {post.reply_preview.original_text
               ? post.reply_preview.original_text.slice(0, 90)
               : "Voice moment"}
@@ -215,12 +223,12 @@ export function PostCard({
       ) : null}
 
       {editing ? (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <textarea
             rows={3}
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            className="w-full rounded-2xl border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink"
+            className="pitaara-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
           />
           <div className="flex gap-2">
             {(["now", "recap"] as const).map((option) => (
@@ -228,9 +236,9 @@ export function PostCard({
                 key={option}
                 type="button"
                 onClick={() => setDraftDelivery(option)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                   draftDelivery === option
-                    ? "bg-primary text-on-primary"
+                    ? "bg-plum text-white"
                     : "bg-surface-muted text-muted"
                 }`}
               >
@@ -241,7 +249,7 @@ export function PostCard({
           <div className="flex gap-2">
             <BigButton
               fullWidth={false}
-              className="min-h-9 px-4 py-1.5 text-xs"
+              className="min-h-10 rounded-xl px-4 py-1.5 text-xs"
               disabled={savingEdit}
               onClick={handleSaveEdit}
             >
@@ -254,30 +262,33 @@ export function PostCard({
                 setDraftText(post.original_text ?? "");
                 setDraftDelivery(post.delivery);
               }}
-              className="rounded-xl px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+              className="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold text-muted hover:text-ink"
             >
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {post.photo_url ? (
-            // Plain img tag avoids Next image domain config issues with short-lived signed URLs.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={post.photo_url}
-              alt={post.original_text || "Shared moment photo"}
-              className="max-h-80 w-full rounded-2xl border border-line object-cover"
-            />
+            <div className="pitaara-polaroid rounded-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={post.photo_url}
+                alt={post.original_text || "Shared moment photo"}
+                className="max-h-80 w-full rounded-xl object-cover"
+              />
+            </div>
           ) : null}
           {post.original_text ? (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+            <p className="whitespace-pre-wrap text-[14.5px] font-medium leading-relaxed text-ink">
               {post.original_text}
             </p>
           ) : null}
           {post.audio_url ? (
-            <audio controls src={post.audio_url} className="w-full" />
+            <div className="rounded-2xl bg-surface-warm p-2.5">
+              <AudioPlayer src={post.audio_url} variant="waveform" />
+            </div>
           ) : null}
         </div>
       )}
@@ -285,32 +296,32 @@ export function PostCard({
       {error ? <Message tone="error">{error}</Message> : null}
 
       {translation ? (
-        <div className="space-y-2 rounded-2xl bg-success-soft p-3.5 text-sm">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-success">
+        <div className="space-y-2 rounded-2xl border border-success/20 bg-success-soft p-3.5 text-sm">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-success">
             <span>
               {translation.language} · {translation.style} ·{" "}
               {Number(translation.speech_pace).toFixed(1)}×
             </span>
-            <span>{translation.cached ? "Reused from cache" : "Just created"}</span>
+            <span>{translation.cached ? "Cached" : "Fresh"}</span>
           </div>
-          <p className="whitespace-pre-wrap leading-relaxed text-ink">
+          <p className="whitespace-pre-wrap font-medium leading-relaxed text-ink">
             {translation.text}
           </p>
           {translation.audio_url ? (
-            <audio controls src={translation.audio_url} className="w-full" />
+            <AudioPlayer src={translation.audio_url} variant="waveform" />
           ) : translation.warning ? (
             <p className="text-xs text-muted">{translation.warning}</p>
           ) : null}
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {post.is_mine && post.status === "draft" && !editing ? (
           <>
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+              className="cursor-pointer rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-xs font-bold text-ink hover:bg-surface-muted"
             >
               Edit
             </button>
@@ -318,7 +329,7 @@ export function PostCard({
               type="button"
               onClick={handleShare}
               disabled={sharing}
-              className="rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
+              className="cursor-pointer rounded-full bg-plum px-3.5 py-1.5 text-xs font-bold text-white hover:bg-plum-hover disabled:opacity-60"
             >
               {sharing ? "Sharing..." : "Share"}
             </button>
@@ -330,9 +341,10 @@ export function PostCard({
             type="button"
             onClick={handleTranslate}
             disabled={translating}
-            className="rounded-xl bg-surface-muted px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-soft disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-bold text-plum hover:bg-[#F3D5E4] disabled:opacity-60"
           >
-            {translating ? "Translating..." : "In my language"}
+            <GlobeIcon className="h-3.5 w-3.5" />
+            <span>{translating ? "Translating..." : "In my language"}</span>
           </button>
         ) : null}
 
@@ -340,22 +352,24 @@ export function PostCard({
           type="button"
           onClick={handleToggleSave}
           disabled={togglingSave}
-          className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
             saved
-              ? "bg-accent-soft text-ink"
-              : "text-muted hover:bg-surface-muted hover:text-ink"
+              ? "bg-accent-soft text-[#6B3B00]"
+              : "bg-surface-muted/70 text-muted hover:bg-surface-muted hover:text-ink"
           }`}
         >
-          {saved ? "Saved" : "Save"}
+          <BookmarkIcon filled={saved} className="h-3.5 w-3.5" />
+          <span>{saved ? "Saved" : "Save"}</span>
         </button>
 
         {onReply ? (
           <button
             type="button"
             onClick={() => onReply(post)}
-            className="rounded-xl px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-muted hover:text-ink"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-surface-muted/70 px-3 py-1.5 text-xs font-bold text-muted hover:bg-surface-muted hover:text-ink"
           >
-            Reply
+            <MessageIcon className="h-3.5 w-3.5" />
+            <span>Reply</span>
           </button>
         ) : null}
       </div>
