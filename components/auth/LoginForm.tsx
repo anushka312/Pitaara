@@ -3,43 +3,39 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { BigButton } from "@/components/BigButton";
 import { Message } from "@/components/Message";
-import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "@/lib/auth/errors";
+import { PitaaraLogo } from "@/components/PitaaraArt";
+import { useI18n } from "@/components/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
-
-type AuthMode = "login" | "signup";
+import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "@/lib/auth/errors";
 
 export function LoginForm({
+  initialMode = "login",
   initialError,
   nextPath,
 }: {
+  initialMode?: "login" | "signup";
   initialError?: string | null;
   nextPath?: string | null;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>("login");
+  const { t } = useI18n();
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setNotice(null);
+    setInfo(null);
+    setLoading(true);
 
-    if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Please choose a password with at least ${MIN_PASSWORD_LENGTH} characters.`);
-      return;
-    }
-
-    setSubmitting(true);
     try {
-      const endpoint =
-        mode === "login" ? "/api/auth/login" : "/api/auth/signup";
+      const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -58,32 +54,32 @@ export function LoginForm({
       };
 
       if (!response.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
+        setError(data.error ?? t.errorGeneric);
         return;
       }
 
       if (data.needs_confirmation) {
-        setNotice(
+        setInfo(
           data.message ??
-            "Check your inbox for a confirmation link before logging in."
+            "Check your email for a confirmation link before logging in."
         );
-        setPassword("");
         return;
       }
 
       router.push(data.redirect_to ?? "/home");
       router.refresh();
     } catch {
-      setError("Could not reach the server. Please check your connection.");
+      setError("Could not reach the server. Please check your internet connection.");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   }
 
   async function handleGoogleLogin() {
     setError(null);
-    setNotice(null);
+    setInfo(null);
     setGoogleLoading(true);
+
     try {
       const supabase = createClient();
       const callbackUrl = nextPath
@@ -98,149 +94,154 @@ export function LoginForm({
       });
 
       if (oauthError) {
-        setError(friendlyAuthError(oauthError, "Could not start Google sign-in."));
+        setError(friendlyAuthError(oauthError, "Could not start Google login."));
         setGoogleLoading(false);
       }
     } catch {
-      setError("Could not start Google sign-in. Please check your Supabase setup.");
+      setError("Could not start Google login. Please check your Supabase setup.");
       setGoogleLoading(false);
     }
   }
 
   return (
-    <div className="pitaara-card space-y-5 rounded-3xl p-6">
-      <div
-        role="tablist"
-        aria-label="Account mode"
-        className="grid grid-cols-2 rounded-2xl bg-surface-muted p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "login"}
-          onClick={() => {
-            setMode("login");
-            setError(null);
-            setNotice(null);
-          }}
-          className={`rounded-xl py-2.5 text-sm font-semibold transition-colors ${
-            mode === "login"
-              ? "bg-surface text-ink shadow-xs"
-              : "text-muted hover:text-ink"
-          }`}
-        >
-          Log in
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "signup"}
-          onClick={() => {
-            setMode("signup");
-            setError(null);
-            setNotice(null);
-          }}
-          className={`rounded-xl py-2.5 text-sm font-semibold transition-colors ${
-            mode === "signup"
-              ? "bg-surface text-ink shadow-xs"
-              : "text-muted hover:text-ink"
-          }`}
-        >
-          Sign up
-        </button>
-      </div>
-
+    <div className="space-y-4">
       {error ? <Message tone="error">{error}</Message> : null}
-      {notice ? <Message tone="success">{notice}</Message> : null}
+      {info ? <Message tone="success">{info}</Message> : null}
 
-      <BigButton
-        variant="secondary"
-        onClick={handleGoogleLogin}
-        disabled={googleLoading || submitting}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-5 w-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M21 12.2c0-.7-.1-1.3-.2-2H12v3.8h5a4.3 4.3 0 0 1-1.9 2.8v2.3h3c1.8-1.6 2.9-4 2.9-6.9Z" />
-          <path d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3-2.3c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.2H3.3v2.4A9.5 9.5 0 0 0 12 21.5Z" />
-          <path d="M6.4 13.5A5.7 5.7 0 0 1 6.1 12c0-.5.1-1 .3-1.5V8.1H3.3a9.5 9.5 0 0 0 0 7.8l3.1-2.4Z" />
-          <path d="M12 6.3c1.4 0 2.7.5 3.7 1.4l2.7-2.7A9.4 9.4 0 0 0 12 2.5 9.5 9.5 0 0 0 3.3 8.1l3.1 2.4C7.2 8.1 9.4 6.3 12 6.3Z" />
-        </svg>
-        {googleLoading ? "Opening Google..." : "Continue with Google"}
-      </BigButton>
-
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-subtle">
-        <span className="h-px flex-1 bg-line" />
-        <span>or with email</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="auth-email" className="block text-sm font-medium text-ink">
-            Email
-          </label>
-          <input
-            id="auth-email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-subtle"
-          />
+      {/* Tilted plum card matching Group 6.png */}
+      <div className="-rotate-[1.6deg] rounded-[34px] bg-plum px-6 pt-7 pb-8 text-white shadow-[0_14px_30px_-10px_rgba(160,33,95,0.4)] transition-transform focus-within:rotate-0">
+        <div className="mb-4">
+          <PitaaraLogo color="#FFFFFF" micColor="#FFFFFF" size="md" />
         </div>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="auth-password"
-              className="block text-sm font-medium text-ink"
-            >
-              Password
+        {/* login | sign up pill toggle */}
+        <div className="mb-6 flex rounded-full bg-[#D9D9D9] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setError(null);
+              setInfo(null);
+            }}
+            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition ${
+              mode === "login"
+                ? "bg-white text-plum shadow-sm"
+                : "text-white/95 hover:text-white"
+            }`}
+          >
+            {t.login}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("signup");
+              setError(null);
+              setInfo(null);
+            }}
+            className={`min-h-[42px] flex-1 rounded-full text-base font-bold transition ${
+              mode === "signup"
+                ? "bg-white text-plum shadow-sm"
+                : "text-white/95 hover:text-white"
+            }`}
+          >
+            {t.signUp}
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="auth-email" className="block text-base font-bold text-white">
+              {t.email}
             </label>
-            {mode === "login" ? (
-              <Link
-                href="/forgot-password"
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                Forgot password?
-              </Link>
-            ) : (
-              <span className="text-xs text-subtle">Min {MIN_PASSWORD_LENGTH} characters</span>
-            )}
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@example.com"
+              className="h-12 w-full rounded-xl bg-white px-4 text-base text-ink placeholder:text-subtle"
+            />
           </div>
-          <input
-            id="auth-password"
-            type="password"
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            required
-            minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="••••••••"
-            className="w-full rounded-2xl border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-subtle"
-          />
-        </div>
 
-        <BigButton type="submit" disabled={submitting || googleLoading}>
-          {submitting
-            ? mode === "login"
-              ? "Logging in..."
-              : "Creating account..."
-            : mode === "login"
-              ? "Log in"
-              : "Create account"}
-        </BigButton>
-      </form>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="auth-password" className="block text-base font-bold text-white">
+                {t.password}
+              </label>
+              {mode === "login" ? (
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-white/90 underline underline-offset-2 hover:text-white"
+                >
+                  {t.forgotPassword}
+                </Link>
+              ) : null}
+            </div>
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              required
+              minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={
+                mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "••••••••"
+              }
+              className="h-12 w-full rounded-xl bg-white px-4 text-base text-ink placeholder:text-subtle"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || googleLoading}
+            className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-marigold px-4 text-base font-bold text-ink shadow-sm transition hover:brightness-95 active:scale-[0.98] disabled:opacity-60"
+          >
+            {loading
+              ? mode === "signup"
+                ? t.creatingAccount
+                : t.loggingIn
+              : mode === "signup"
+              ? t.signUp
+              : t.login}
+          </button>
+
+          <p className="py-1 text-center text-sm font-bold text-white">{t.or}</p>
+
+          <button
+            type="button"
+            disabled={loading || googleLoading}
+            onClick={handleGoogleLogin}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-base font-bold text-ink shadow-sm transition hover:bg-cream active:scale-[0.98] disabled:opacity-60"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53Z"
+              />
+            </svg>
+            {googleLoading
+              ? t.loading
+              : mode === "signup"
+              ? t.signUpWithGoogle
+              : t.loginWithGoogle}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

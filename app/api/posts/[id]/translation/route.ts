@@ -5,11 +5,12 @@ import {
   SUPPORTED_TTS_LANGUAGES,
   SarvamApiError,
   type SarvamTtsLanguage,
-  rewriteMoment,
+  rewriteWithFallback,
   synthesizeSpeech,
 } from "@/lib/sarvam";
 import { createSignedMediaUrl, uploadPrivateFile } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isValidUuid } from "@/lib/validation";
 
 const ALLOWED_LANGUAGES = new Set<string>(SUPPORTED_TTS_LANGUAGES);
 
@@ -23,6 +24,10 @@ async function getOrCreateTranslation(
 ) {
   const auth = await requireApiProfile();
   if (!auth.ok) return auth.response;
+
+  if (!isValidUuid(postId)) {
+    return NextResponse.json({ error: "Invalid post id." }, { status: 400 });
+  }
 
   const admin = createAdminClient();
   const { data: post } = await admin
@@ -104,17 +109,58 @@ async function getOrCreateTranslation(
     .maybeSingle();
 
   if (existing && existing.text) {
-    const audioUrl = await createSignedMediaUrl(existing.audio_path as string | null);
+    // If text was saved earlier but audio upload failed, retry only TTS now.
+    let audioPath = (existing.audio_path as string | null) ?? null;
+    let audioWarning: string | null = null;
+
+    if (!audioPath) {
+      try {
+        const speech = await synthesizeSpeech({
+          text: (existing.text as string).slice(0, 2500),
+          languageCode: language,
+          pace: speechPace,
+          speaker: auth.profile.voice_id,
+          gender: auth.profile.gender,
+          outputCodec: "mp3",
+          sampleRate: 24000,
+        });
+        const storagePath = `translations/${postId}/${sanitizeKeySegment(language)}_${sanitizeKeySegment(style)}_${speechPace.toFixed(2)}.mp3`;
+        const uploaded = await uploadPrivateFile({
+          path: storagePath,
+          buffer: speech.audioBuffer,
+          contentType: speech.contentType,
+        });
+        if (!uploaded.error && uploaded.path) {
+          audioPath = uploaded.path;
+          await admin
+            .from("translations")
+            .update({ audio_path: audioPath })
+            .eq("id", existing.id as string);
+        } else {
+          audioWarning =
+            "Translation text reused, but audio upload failed. Check the private 'pitaara-media' bucket.";
+        }
+      } catch (err) {
+        audioWarning =
+          err instanceof SarvamApiError
+            ? err.message
+            : "Could not synthesize audio right now.";
+      }
+    }
+
+    const audioUrl = await createSignedMediaUrl(audioPath);
     return NextResponse.json({
       translation: {
         ...existing,
+        audio_path: audioPath,
         audio_url: audioUrl,
       },
       cached: true,
+      warning: audioWarning,
     });
   }
 
-  // 2. First time opened — generate rewrite + speech with Sarvam, save, and return
+  // 2. First time opened — rewrite with sarvam-105b (mayura:v1 fallback) + bulbul:v4-flash TTS
   const sourceText =
     typeof post.original_text === "string" ? post.original_text.trim() : "";
   if (!sourceText) {
@@ -125,11 +171,19 @@ async function getOrCreateTranslation(
   }
 
   try {
-    const rewritten = await rewriteMoment({
+    // Look up sender gender to improve grammatical gender if Mayura fallback runs.
+    const { data: senderRow } = await admin
+      .from("users")
+      .select("gender")
+      .eq("id", post.sender_id as string)
+      .maybeSingle();
+
+    const rewritten = await rewriteWithFallback({
       text: sourceText,
       targetLanguage: language,
       style,
       sourceLanguage: (post.original_language as string | null) ?? null,
+      speakerGender: (senderRow?.gender as string | null) ?? null,
     });
 
     let audioPath: string | null = null;
@@ -140,6 +194,8 @@ async function getOrCreateTranslation(
       text: speechText,
       languageCode: language,
       pace: speechPace,
+      speaker: auth.profile.voice_id,
+      gender: auth.profile.gender,
       outputCodec: "mp3",
       sampleRate: 24000,
     });
@@ -191,6 +247,9 @@ async function getOrCreateTranslation(
           audio_url: audioUrl,
         },
         cached: false,
+        model: rewritten.model,
+        used_fallback: Boolean(rewritten.usedFallback),
+        speaker: speech.speaker,
         warning: audioWarning,
       },
       { status: 201 }

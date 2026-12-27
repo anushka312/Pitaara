@@ -1,87 +1,121 @@
 # Pitaara
 
-A mobile-first web app where family and friends share small moments by **voice, text, or photo** — sent right away or sealed inside a **weekly recap box** — with each listener receiving them in their own language, style, and speaking pace. A direct chat between two people needs no family circle.
+A mobile-first web app where family and friends share small moments by **voice, text, or photo** — sent right away or sealed inside a **weekly box (Pitaara)** — with each listener receiving them in their own language, style, and speaking speed. A direct chat between two people needs no family circle.
 
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router, TypeScript, no `src/` directory)
-- **Styling:** Tailwind CSS v4 with centralized colors in `app/theme.css`
+- **Styling:** Tailwind CSS v4 (`app/theme.css`)
 - **Database, Auth & Private Storage:** Supabase (`@supabase/ssr`, `@supabase/supabase-js`)
-- **Voice & Translation (server-only):** Sarvam AI (`saaras:v4`, `sarvam-105b`, `bulbul:v4-flash`)
+- **Voice & Translation (server-only):** Sarvam AI (`saaras:v4`, `sarvam-105b`, `mayura:v1` fallback, `bulbul:v4-flash`)
 
-## Environment Variables
+---
 
-Copy `.env.example` to `.env.local` and fill in your values (never commit `.env.local`):
+## Step 1: Environment Variables
+
+Copy `.env.example` to `.env.local` (never commit `.env.local` to Git):
 
 ```bash
 cp .env.example .env.local
 ```
 
-| Variable | Scope | Purpose |
+| Variable | Scope | Where to find it |
 | --- | --- | --- |
-| `SARVAM_API_KEY` | **Server-only** | Sarvam AI API subscription key |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase anon/publishable key |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** | Used only inside server routes after auth + membership checks |
+| `SARVAM_API_KEY` | **Server-only** | Sarvam Dashboard → API Keys |
+| `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase → Project Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase → Project Settings → API → `anon` / publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** | Supabase → Project Settings → API → `service_role` key |
 
-## Local Setup
+---
 
-1. **Install & run:**
-   ```bash
-   npm install
-   npm run dev
+## Step 2: Supabase Setup (Database + Private Storage)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor → New query**, paste the full contents of **`supabase/schema.sql`**, and click **Run**.
+   - Creates all 6 tables (`users`, `circles`, `circle_members`, `posts`, `translations`, `saves`).
+   - Enables **Row Level Security (RLS)** on every table with `to authenticated` policies only.
+   - Automatically creates the **private** `pitaara-media` Storage bucket (`public = false`).
+3. Double-check in **Storage → pitaara-media**: the bucket must stay **Private** (never toggle Public ON). Voice clips, photos, profile photos, and generated audio are served strictly via 1-hour signed URLs.
+
+---
+
+## Step 3: Email + Google Login Setup
+
+### Email / Password (with Confirmation & Reset)
+1. In Supabase go to **Authentication → Sign In / Providers → Email**.
+2. Turn **Email** ON, turn **Confirm email** ON, and set minimum password length to **8**.
+3. Go to **Authentication → URL Configuration**:
+   - **Site URL:** `http://localhost:3000` (update to your Vercel URL after deploying).
+   - **Redirect URLs:** add:
+     - `http://localhost:3000/auth/callback`
+     - `http://localhost:3000/auth/confirm`
+4. Optional: if you customize Supabase email templates to use `token_hash`, point them to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (or `type=recovery` for reset).
+
+### Google Login
+1. Go to [Google Cloud Console](https://console.cloud.google.com) → **Google Auth platform** (or APIs & Services → Credentials).
+2. Create an **OAuth Client ID** of type **Web application**.
+3. Under **Authorized JavaScript origins**, add `http://localhost:3000` (and later your Vercel URL).
+4. Under **Authorized redirect URIs**, paste your Supabase callback URL:
    ```
-2. **Supabase database:**
-   - Open **SQL Editor** → paste `supabase/schema.sql` → **Run**.
-   - Row Level Security is enabled on every table (`users`, `circles`, `circle_members`, `posts`, `translations`, `saves`) with `to authenticated` policies only (no public/anon policies).
-3. **Supabase private storage:**
-   - Open **Storage** → **New bucket** → name it **`pitaara-media`** → leave **Public bucket OFF** → **Create bucket**.
-   - Voice clips, photos, and translated audio are served strictly via short-lived signed URLs (1 hour).
-4. **Supabase Auth (Email + Google):**
-   - **Authentication → Sign In / Providers → Email:** ON, **Confirm email** ON, minimum password length **8**.
-   - **Authentication → Sign In / Providers → Google:** ON, paste Client ID & Client Secret from Google Cloud (`Web application` OAuth client with Supabase's `/auth/v1/callback` redirect URI).
-   - **Authentication → URL Configuration:**
-     - **Site URL:** `http://localhost:3000` (update to your Vercel URL after deploying)
-     - **Redirect URLs:** add `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/confirm`
+   https://<YOUR-PROJECT-REF>.supabase.co/auth/v1/callback
+   ```
+5. Copy the **Client ID** and **Client Secret**.
+6. In Supabase go to **Authentication → Sign In / Providers → Google**, turn it **ON**, paste both values, and click **Save**.
 
-## Deploying to Vercel
+---
 
-1. Push this repository to GitHub (never commit `.env.local`).
+## Step 4: Run Locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+---
+
+## Step 5: Deploy to Vercel
+
+1. Push this repo to GitHub (never commit `.env.local`).
 2. Go to [vercel.com](https://vercel.com) → **Add New → Project** → import `Pitaara`.
-3. Under **Environment Variables**, add the 4 keys from `.env.example` (for **Production**, **Preview**, and **Development**).
-4. Click **Deploy** and note your live domain (e.g. `https://your-pitaara.vercel.app`).
-5. **Update Auth URLs after first deploy:**
+3. Under **Environment Variables**, add the 4 variables from `.env.example` for Production, Preview, and Development.
+4. Click **Deploy** and copy your live URL (e.g. `https://your-pitaara.vercel.app`).
+5. Update callback URLs:
    - **Supabase → Authentication → URL Configuration:**
-     - Set **Site URL** to `https://your-pitaara.vercel.app`.
-     - Add `https://your-pitaara.vercel.app/auth/callback` and `https://your-pitaara.vercel.app/auth/confirm` to **Redirect URLs**.
-   - **Google Cloud → Google Auth platform → Clients → your Web client:**
+     - **Site URL:** `https://your-pitaara.vercel.app`
+     - **Redirect URLs:** add `https://your-pitaara.vercel.app/auth/callback` and `https://your-pitaara.vercel.app/auth/confirm`
+   - **Google Cloud → your Web OAuth client:**
      - Add `https://your-pitaara.vercel.app` to **Authorized JavaScript origins**.
-     - *(Keep Supabase's `https://<project-ref>.supabase.co/auth/v1/callback` in **Authorized redirect URIs**.)*
 
-## Changing Colors
+---
 
-All colors live in **`app/theme.css`**. Change a hex value there once and Tailwind utilities across the entire app update automatically.
+## Testing Each Stage
 
-## API Routes
+Each stage has its own test script that verifies logic/contracts offline and automatically runs live API checks if your keys/server are configured:
 
-| Route | Methods | Purpose |
-| --- | --- | --- |
-| `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | `POST` | Email/password auth with friendly errors |
-| `/api/auth/forgot-password`, `/api/auth/reset-password` | `POST` | Password recovery flow |
-| `/auth/callback`, `/auth/confirm` | `GET` | OAuth, email confirmation, and reset redirects |
-| `/api/me` | `GET`, `PATCH` | Read/update profile & onboarding preferences |
-| `/api/circles` | `GET`, `POST`, `PATCH` | List/create `direct`/`family`/`friends` circles & creator recap schedule |
-| `/api/circles/join` | `POST` | Join by invite code, accept invite, or invite by username |
-| `/api/transcribe` | `POST` | Auth-protected `saaras:v4` (`codemix`, max 30s / 10 MB) |
-| `/api/posts` | `GET`, `POST`, `PATCH` | List visible posts, create drafts (text/voice/photo), edit own drafts |
-| `/api/posts/[id]/share` | `POST` | Share draft (schedules `release_at` for `recap` posts — no cron job) |
-| `/api/posts/[id]/translation` | `GET`, `POST` | Lazy `sarvam-105b` rewrite + `bulbul:v4-flash` TTS cached in `translations` |
-| `/api/recap` | `GET`, `POST` | Latest opened box (grouped per person) + creator `"Open now"` demo action |
-| `/api/saves` | `GET`, `POST`, `DELETE` | List, save, and unsave moments |
+```bash
+npm run test:stage1   # Voice flow: saaras:v4, sarvam-105b, mayura:v1 fallback, bulbul:v4-flash
+npm run test:stage2   # Login, errors, open-redirect protection, profile validation
+npm run test:stage3   # Circles, invite codes, timezone math
+npm run test:stage4   # Posts, storage path security, upload limits, draft→share, saves
+npm run test:stage5   # Weekly recap gating (no cron), grouping, creator "Open now"
+npm run test:all      # Run all 5 stages in order
+```
 
-## Security Notes
+For live checks against your local server, start `npm run dev` and run with `TEST_BASE_URL=http://localhost:3000`.
 
-- `SARVAM_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are **server-only** (`import "server-only"` in `lib/sarvam.ts` and `lib/supabase/admin.ts`).
-- Every API route verifies the logged-in user and circle membership.
-- Drafts and unreleased recap posts (`release_at > now()`) are visible only to their sender.
-- Passwords are managed solely by Supabase Auth — never stored in `public.users`.
+---
+
+## Docs
+
+- **`docs/sarvam-notes.md`** — Verified endpoints, fields, limits, and `bulbul:v4-flash` voices from Sarvam docs (Dec 2026).
+- **`docs/api.md`** — Full request and response examples for every API route.
+
+## Security Summary
+
+- `SARVAM_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are strictly server-only (`import "server-only"`).
+- RLS is enabled on all 6 tables with `to authenticated` policies only; client updates on `posts` are restricted to own drafts in joined circles.
+- Every API route validates login, onboarding profile, UUIDs, file types/sizes, and circle membership.
+- Caller-supplied storage paths in JSON `POST /api/posts` are blocked unless scoped to `posts/<circle_id>/<user_id>/` (no `..` traversal).
+- Drafts and unreleased recap posts (`release_at > now()`) stay hidden from other members without any cron job.

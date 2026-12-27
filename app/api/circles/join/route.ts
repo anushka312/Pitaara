@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Circle } from "@/lib/types";
-
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
+import { USERNAME_PATTERN, isValidUuid } from "@/lib/validation";
 
 /**
  * POST /api/circles/join
@@ -35,6 +34,12 @@ export async function POST(request: Request) {
       : "";
   const circleId =
     typeof body.circle_id === "string" ? body.circle_id.trim() : "";
+  if (circleId && !isValidUuid(circleId)) {
+    return NextResponse.json(
+      { error: "Invalid circle_id." },
+      { status: 400 }
+    );
+  }
   const inviteUsername =
     typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
 

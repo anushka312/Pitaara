@@ -1,20 +1,31 @@
 @import "tailwindcss";
 @import "./theme.css";
 
-/* Map theme tokens from app/theme.css to Tailwind color utilities */
 @theme inline {
-  /* Core palette utilities (e.g. bg-orange, text-purple, bg-cream) */
+  /* Requested Pitaara palette utilities */
+  --color-cream: var(--pitaara-cream);
+  --color-plum: var(--pitaara-plum);
+  --color-plum-hover: var(--pitaara-plum-hover);
+  --color-marigold: var(--pitaara-marigold);
+  --color-peach: var(--pitaara-peach);
+  --color-coral: var(--pitaara-coral);
+  --color-olive: var(--pitaara-olive);
+  --color-green: var(--pitaara-green);
+  --color-green-hover: var(--pitaara-green-hover);
   --color-orange: var(--pitaara-orange);
+  --color-hot-pink: var(--pitaara-hot-pink);
+  --color-pink: var(--pitaara-pink);
+  --color-sage: var(--pitaara-sage);
+  --color-bubble-you: var(--pitaara-bubble-you);
+  --color-sand: var(--pitaara-photo-placeholder);
+  --color-nav-bg: var(--pitaara-nav-bg);
+  --color-ink: var(--pitaara-text);
   --color-yellow: var(--pitaara-yellow);
   --color-light-yellow: var(--pitaara-light-yellow);
   --color-purple: var(--pitaara-purple);
   --color-light-purple: var(--pitaara-light-purple);
-  --color-pink: var(--pitaara-pink);
-  --color-hot-pink: var(--pitaara-hot-pink);
-  --color-green: var(--pitaara-green);
   --color-light-green: var(--pitaara-light-green);
   --color-dull-green: var(--pitaara-dull-green);
-  --color-cream: var(--pitaara-cream);
 
   /* Semantic UI utilities */
   --color-bg: var(--pitaara-bg);
@@ -29,7 +40,6 @@
   --color-accent: var(--pitaara-accent);
   --color-accent-soft: var(--pitaara-accent-soft);
 
-  --color-ink: var(--pitaara-text);
   --color-muted: var(--pitaara-text-muted);
   --color-subtle: var(--pitaara-text-subtle);
 
@@ -43,18 +53,22 @@
 
   --color-focus: var(--pitaara-focus);
 
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  /* Typography: Baloo 2 (titles), Gochi Hand (headings), Mukta (body & Hindi) */
+  --font-title: var(--font-baloo-2), "Baloo 2", ui-rounded, system-ui, sans-serif;
+  --font-heading: var(--font-gochi-hand), "Gochi Hand", ui-rounded, cursive, sans-serif;
+  --font-sans: var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-gochi-hand), "Gochi Hand", ui-rounded, cursive, sans-serif;
 }
 
 @layer base {
   html {
-    background-color: var(--pitaara-bg);
+    background-color: #f4efd0;
     color: var(--pitaara-text);
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: var(--pitaara-bg);
+    background-color: #f4efd0;
     color: var(--pitaara-text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -69,6 +83,76 @@
 
 .pitaara-card {
   background-color: var(--pitaara-surface);
-  border: 1px solid var(--pitaara-border);
+  border: 1px solid rgba(43, 26, 31, 0.06);
   box-shadow: var(--pitaara-shadow);
+}
+
+/* Opening animation keyframes (matches Pitaara storyboard frames) */
+@keyframes pitaara-wobble {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-3deg) translateY(-3px); }
+  50% { transform: rotate(3deg) translateY(-5px); }
+  75% { transform: rotate(-2deg) translateY(-2px); }
+}
+
+@keyframes pitaara-lid-lift {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-22px) scale(1.04); opacity: 0; }
+}
+
+@keyframes pitaara-ray-grow {
+  0% { transform: scaleY(0.1); opacity: 0; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes pitaara-pop-in {
+  0% { transform: translateY(28px) scale(0.5); opacity: 0; }
+  65% { transform: translateY(-6px) scale(1.08); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes pitaara-confetti-burst {
+  0% { transform: translateY(22px) scale(0.2); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(-10px) scale(1); opacity: 1; }
+}
+
+@keyframes pitaara-fade-up {
+  0% { transform: translateY(14px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes pitaara-pulse-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  70% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.animate-pitaara-wobble {
+  animation: pitaara-wobble 0.6s ease-in-out infinite;
+}
+
+.animate-pitaara-lid-lift {
+  animation: pitaara-lid-lift 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-pitaara-ray {
+  transform-origin: bottom center;
+  animation: pitaara-ray-grow 0.45s ease-out forwards;
+}
+
+.animate-pitaara-pop {
+  animation: pitaara-pop-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-pitaara-confetti {
+  animation: pitaara-confetti-burst 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.animate-pitaara-fade-up {
+  animation: pitaara-fade-up 0.45s ease-out forwards;
+}
+
+.animate-pitaara-pulse-ring {
+  animation: pitaara-pulse-ring 1.5s ease-out infinite;
 }

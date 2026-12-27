@@ -4,28 +4,23 @@ import { RecapClient } from "@/components/recap/RecapClient";
 import { requirePageProfile } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
-  title: "Weekly box",
+  title: "Pitaara",
 };
 
-export default async function RecapPage() {
+export default async function RecapPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ circle_id?: string }>;
+}) {
   await requirePageProfile();
+  const params = await searchParams;
 
   return (
     <>
-      <main className="space-y-5">
-        <div className="space-y-1">
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
-            Weekly box
-          </h1>
-          <p className="text-sm leading-relaxed text-muted">
-            Moments kept aside stay sealed until each circle&apos;s scheduled
-            day and time — no cron job needed.
-          </p>
-        </div>
-
-        <RecapClient />
+      <main>
+        <RecapClient initialCircleId={params.circle_id ?? null} />
       </main>
-      <BottomNav />
+      <BottomNav defaultDeliveryMode="recap" />
     </>
   );
 }

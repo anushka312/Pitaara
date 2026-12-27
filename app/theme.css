@@ -1,77 +1,67 @@
 /*
  * Pitaara Theme File — edit colors ONCE here to re-theme the whole app.
- * All semantic roles below derive from the core palette at the top.
+ * Matches the Pitaara mobile-first design specs.
  */
 
 :root {
-  /* Core Pitaara palette */
-  --pitaara-orange: #f36911;
-  --pitaara-yellow: #fdb022;
-  --pitaara-light-yellow: #feca26;
-  --pitaara-purple: #9f2160;
-  --pitaara-light-purple: #c12b68;
-  --pitaara-pink: #ff6c65;
-  --pitaara-hot-pink: #fe2c6b;
-  --pitaara-green: #3b792c;
-  --pitaara-light-green: #adab3c;
-  --pitaara-dull-green: #9daa7e;
-  --pitaara-cream: #fefaca;
-
-  /* Neutrals (derived from palette hues for readable text and cards) */
-  --pitaara-ink: color-mix(in srgb, var(--pitaara-purple) 32%, black);
+  /* Requested Pitaara palette */
+  --pitaara-cream: #fffacb;
+  --pitaara-plum: #a0215f;
+  --pitaara-plum-hover: #881a50;
+  --pitaara-marigold: #fdb022;
+  --pitaara-peach: #fe9e91;
+  --pitaara-coral: #ff6c65;
+  --pitaara-olive: #b5b23e;
+  --pitaara-green: #3d7a2c;
+  --pitaara-green-hover: #326624;
+  --pitaara-orange: #f78428;
+  --pitaara-hot-pink: #df1b5b;
+  --pitaara-pink: #eb365f;
+  --pitaara-sage: #cfe0a6;
+  --pitaara-bubble-you: #fee28a;
+  --pitaara-photo-placeholder: #e6dac2;
+  --pitaara-nav-bg: #dedad0;
+  --pitaara-ink: #2b1a1f;
   --pitaara-white: #ffffff;
 
-  /* Page & surface backgrounds */
+  /* Backward-compatible semantic aliases */
+  --pitaara-yellow: var(--pitaara-marigold);
+  --pitaara-light-yellow: #feca26;
+  --pitaara-purple: var(--pitaara-plum);
+  --pitaara-light-purple: #c12b68;
+  --pitaara-light-green: var(--pitaara-olive);
+  --pitaara-dull-green: #9daa7e;
+
+  /* Surfaces */
   --pitaara-bg: var(--pitaara-cream);
   --pitaara-surface: var(--pitaara-white);
-  --pitaara-surface-muted: color-mix(
-    in srgb,
-    var(--pitaara-yellow) 16%,
-    var(--pitaara-cream)
-  );
+  --pitaara-surface-muted: #fff4b8;
 
-  /* Primary brand color (deep purple for strong contrast with white text) */
-  --pitaara-primary: var(--pitaara-purple);
-  --pitaara-primary-hover: var(--pitaara-light-purple);
-  --pitaara-primary-soft: color-mix(
-    in srgb,
-    var(--pitaara-purple) 12%,
-    var(--pitaara-white)
-  );
+  /* Brand actions */
+  --pitaara-primary: var(--pitaara-plum);
+  --pitaara-primary-hover: var(--pitaara-plum-hover);
+  --pitaara-primary-soft: #f9e1ec;
   --pitaara-on-primary: var(--pitaara-white);
 
-  /* Secondary / highlight accent */
-  --pitaara-accent: var(--pitaara-orange);
-  --pitaara-accent-soft: color-mix(
-    in srgb,
-    var(--pitaara-light-yellow) 32%,
-    var(--pitaara-white)
-  );
+  --pitaara-accent: var(--pitaara-marigold);
+  --pitaara-accent-soft: #fff0b8;
 
-  /* Text colors */
+  /* Text */
   --pitaara-text: var(--pitaara-ink);
-  --pitaara-text-muted: color-mix(in srgb, var(--pitaara-ink) 72%, var(--pitaara-cream));
-  --pitaara-text-subtle: color-mix(in srgb, var(--pitaara-ink) 56%, var(--pitaara-cream));
+  --pitaara-text-muted: #5c454c;
+  --pitaara-text-subtle: #7e676e;
 
-  /* Borders & dividers */
-  --pitaara-border: color-mix(in srgb, var(--pitaara-dull-green) 42%, var(--pitaara-cream));
-  --pitaara-border-strong: color-mix(in srgb, var(--pitaara-dull-green) 78%, var(--pitaara-ink));
+  /* Borders */
+  --pitaara-border: #eadca8;
+  --pitaara-border-strong: #c9b98c;
 
-  /* Status colors */
+  /* Status */
   --pitaara-success: var(--pitaara-green);
-  --pitaara-success-soft: color-mix(
-    in srgb,
-    var(--pitaara-dull-green) 26%,
-    var(--pitaara-white)
-  );
+  --pitaara-success-soft: #e6f2de;
   --pitaara-danger: var(--pitaara-hot-pink);
-  --pitaara-danger-soft: color-mix(
-    in srgb,
-    var(--pitaara-pink) 20%,
-    var(--pitaara-white)
-  );
+  --pitaara-danger-soft: #ffe3e7;
 
-  /* Focus ring & shadow tint */
-  --pitaara-focus: var(--pitaara-orange);
-  --pitaara-shadow: 0 6px 20px -10px color-mix(in srgb, var(--pitaara-purple) 18%, transparent);
+  /* Focus & shadow */
+  --pitaara-focus: var(--pitaara-plum);
+  --pitaara-shadow: 0 4px 16px -6px rgba(43, 26, 31, 0.12);
 }

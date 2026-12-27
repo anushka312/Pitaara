@@ -1,40 +1,34 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
-
-export interface BigButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant;
+interface BigButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "outline" | "green" | "orange" | "soft" | "ghost";
   fullWidth?: boolean;
-  children: ReactNode;
 }
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    "bg-primary text-on-primary hover:bg-primary-hover active:scale-[0.99] border border-transparent",
-  secondary:
-    "bg-surface text-ink hover:bg-surface-muted border border-line-strong active:scale-[0.99]",
-  ghost:
-    "bg-transparent text-primary hover:bg-primary-soft border border-transparent active:scale-[0.99]",
-};
 
 export function BigButton({
   variant = "primary",
   fullWidth = true,
   className = "",
   type = "button",
-  children,
   ...props
 }: BigButtonProps) {
+  const styles: Record<NonNullable<BigButtonProps["variant"]>, string> = {
+    primary: "bg-plum text-white hover:bg-plum-hover shadow-sm",
+    secondary: "bg-white text-plum border-2 border-plum hover:bg-primary-soft",
+    outline: "bg-white text-plum border-2 border-plum hover:bg-primary-soft",
+    green: "bg-green text-white hover:bg-green-hover shadow-sm",
+    orange: "bg-orange text-white hover:brightness-95 shadow-sm",
+    soft: "bg-primary-soft text-plum hover:bg-peach/40",
+    ghost: "bg-transparent text-plum underline underline-offset-4 hover:opacity-80",
+  };
+
   return (
     <button
       type={type}
-      className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-base font-semibold tracking-tight transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${
+      className={`inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-6 py-3 text-base font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
         fullWidth ? "w-full" : ""
-      } ${variantClasses[variant]} ${className}`}
+      } ${styles[variant]} ${className}`}
       {...props}
-    >
-      {children}
-    </button>
+    />
   );
 }

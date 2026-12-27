@@ -251,8 +251,12 @@ create policy "Members can create own posts"
 create policy "Senders can update own posts"
   on public.posts for update
   to authenticated
-  using (sender_id = public.current_app_user_id())
-  with check (sender_id = public.current_app_user_id());
+  using (sender_id = public.current_app_user_id() and status = 'draft')
+  with check (
+    sender_id = public.current_app_user_id()
+    and status = 'draft'
+    and public.is_circle_member(circle_id)
+  );
 
 create policy "Senders can delete own posts"
   on public.posts for delete
@@ -285,3 +289,9 @@ create policy "Users manage own saves"
   to authenticated
   using (user_id = public.current_app_user_id())
   with check (user_id = public.current_app_user_id());
+
+-- Private storage bucket for voice clips, photos, profile photos, and translated audio.
+-- Always keep public = false; files are served via short-lived signed URLs from server routes.
+insert into storage.buckets (id, name, public)
+values ('pitaara-media', 'pitaara-media', false)
+on conflict (id) do update set public = false;

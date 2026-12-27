@@ -12,17 +12,8 @@ export default async function HomePage() {
 
   return (
     <>
-      <main className="space-y-5">
-        <div className="space-y-1">
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">
-            Home
-          </h1>
-          <p className="text-sm leading-relaxed text-muted">
-            Welcome back, {profile.name}.
-          </p>
-        </div>
-
-        <HomeFeedClient />
+      <main>
+        <HomeFeedClient userName={profile.name} myUserId={profile.id} />
       </main>
       <BottomNav />
     </>

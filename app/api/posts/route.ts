@@ -14,21 +14,15 @@ import {
 } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Post, PostDelivery, PostKind } from "@/lib/types";
-
-const ALLOWED_AUDIO_EXTENSIONS = new Set([
-  "wav",
-  "mp3",
-  "aac",
-  "aiff",
-  "ogg",
-  "opus",
-  "flac",
-  "mp4",
-  "m4a",
-  "amr",
-  "wma",
-  "webm",
-]);
+import {
+  MAX_PHOTO_BYTES,
+  getSafeAudioExtension,
+  getSafeImageExtension,
+  isSafeStoragePath,
+  isValidAudioFile,
+  isValidImageFile,
+  isValidUuid,
+} from "@/lib/validation";
 
 function isPostKind(value: unknown): value is PostKind {
   return value === "text" || value === "voice";
@@ -36,56 +30,6 @@ function isPostKind(value: unknown): value is PostKind {
 
 function isPostDelivery(value: unknown): value is PostDelivery {
   return value === "now" || value === "recap";
-}
-
-function getSafeExtension(file: File): string {
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (ALLOWED_AUDIO_EXTENSIONS.has(ext)) return ext;
-  if (file.type.includes("webm")) return "webm";
-  if (file.type.includes("mpeg") || file.type.includes("mp3")) return "mp3";
-  if (file.type.includes("wav")) return "wav";
-  if (file.type.includes("mp4") || file.type.includes("m4a")) return "m4a";
-  if (file.type.includes("ogg")) return "ogg";
-  return "webm";
-}
-
-function isValidAudioFile(file: File): boolean {
-  if (
-    file.type &&
-    (file.type.startsWith("audio/") ||
-      file.type === "video/webm" ||
-      file.type === "video/mp4")
-  ) {
-    return true;
-  }
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  return ALLOWED_AUDIO_EXTENSIONS.has(ext);
-}
-
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
-const ALLOWED_IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
-
-function isValidImageFile(file: File): boolean {
-  if (file.type && ALLOWED_IMAGE_TYPES.has(file.type)) {
-    return true;
-  }
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  return ALLOWED_IMAGE_EXTENSIONS.has(ext);
-}
-
-function getSafeImageExtension(file: File): string {
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (ALLOWED_IMAGE_EXTENSIONS.has(ext)) return ext === "jpeg" ? "jpg" : ext;
-  if (file.type === "image/png") return "png";
-  if (file.type === "image/webp") return "webp";
-  if (file.type === "image/gif") return "gif";
-  return "jpg";
 }
 
 /**
@@ -104,6 +48,9 @@ export async function GET(request: Request) {
 
   let targetCircleIds: string[];
   if (circleId) {
+    if (!isValidUuid(circleId)) {
+      return NextResponse.json({ error: "Invalid circle_id." }, { status: 400 });
+    }
     const joined = await getJoinedCircle(circleId, auth.profile.id);
     if (!joined) {
       return NextResponse.json(
@@ -158,11 +105,10 @@ export async function GET(request: Request) {
     { data: circles },
     { data: replyTargets },
     { data: saveRows },
-    signedMap,
   ] = await Promise.all([
     admin
       .from("users")
-      .select("id, name, username, photo_path")
+      .select("id, name, username, phone, photo_path")
       .in("id", senderIds),
     admin.from("circles").select("id, name, type").in("id", circleIds),
     replyIds.length > 0
@@ -176,9 +122,11 @@ export async function GET(request: Request) {
       .select("post_id")
       .eq("user_id", auth.profile.id)
       .in("post_id", postIds),
-    createSignedMediaUrls(
-      visiblePosts.flatMap((p) => [p.audio_path, p.photo_path])
-    ),
+  ]);
+
+  const signedMap = await createSignedMediaUrls([
+    ...visiblePosts.flatMap((p) => [p.audio_path, p.photo_path]),
+    ...(senders ?? []).map((s) => (s.photo_path as string | null) ?? null),
   ]);
 
   const savedSet = new Set((saveRows ?? []).map((s) => s.post_id as string));
@@ -204,6 +152,7 @@ export async function GET(request: Request) {
     const sender = senderMap.get(post.sender_id);
     const circle = circleMap.get(post.circle_id);
     const replyTarget = post.reply_to ? replyMap.get(post.reply_to) : null;
+    const senderPhotoPath = (sender?.photo_path as string | null) ?? null;
 
     return {
       ...post,
@@ -214,6 +163,8 @@ export async function GET(request: Request) {
             id: sender.id as string,
             name: sender.name as string,
             username: sender.username as string,
+            phone: (sender.phone as string | null) ?? null,
+            photo_url: senderPhotoPath ? signedMap.get(senderPhotoPath) ?? null : null,
           }
         : null,
       circle: circle
@@ -324,8 +275,26 @@ export async function POST(request: Request) {
         : null;
   }
 
-  if (!circleId) {
-    return NextResponse.json({ error: "Please provide circle_id." }, { status: 400 });
+  if (!circleId || !isValidUuid(circleId)) {
+    return NextResponse.json({ error: "Please provide a valid circle_id." }, { status: 400 });
+  }
+
+  if (replyTo && !isValidUuid(replyTo)) {
+    return NextResponse.json({ error: "Invalid reply_to post id." }, { status: 400 });
+  }
+
+  const requiredStoragePrefix = `posts/${circleId}/${auth.profile.id}/`;
+  if (audioPath && !isSafeStoragePath(audioPath, requiredStoragePrefix)) {
+    return NextResponse.json(
+      { error: "Invalid audio_path. Upload audio directly or use your own file path." },
+      { status: 400 }
+    );
+  }
+  if (photoPath && !isSafeStoragePath(photoPath, requiredStoragePrefix)) {
+    return NextResponse.json(
+      { error: "Invalid photo_path. Upload photos directly or use your own file path." },
+      { status: 400 }
+    );
   }
 
   if (!isPostKind(kind)) {
@@ -413,7 +382,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const ext = getSafeExtension(uploadFile);
+    const ext = getSafeAudioExtension(uploadFile);
     const storagePath = `posts/${circleId}/${auth.profile.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await uploadFile.arrayBuffer());
     const uploaded = await uploadPrivateFile({
@@ -526,8 +495,8 @@ export async function PATCH(request: Request) {
   }
 
   const postId = typeof body.id === "string" ? body.id.trim() : "";
-  if (!postId) {
-    return NextResponse.json({ error: "Please provide post id." }, { status: 400 });
+  if (!postId || !isValidUuid(postId)) {
+    return NextResponse.json({ error: "Please provide a valid post id." }, { status: 400 });
   }
 
   const admin = createAdminClient();

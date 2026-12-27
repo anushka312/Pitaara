@@ -1,108 +1,63 @@
 import "server-only";
+import {
+  DEFAULT_TTS_SPEAKER,
+  LANGUAGE_LABELS,
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_MAYURA_INPUT_CHARS,
+  MAX_REWRITE_INPUT_CHARS,
+  MAX_TTS_TEXT_CHARS,
+  SARVAM_API_BASE_URL,
+  SARVAM_LLM_MODEL,
+  SARVAM_STT_MODE,
+  SARVAM_STT_MODEL,
+  SARVAM_TRANSLATE_FALLBACK_MODEL,
+  SARVAM_TTS_MODEL,
+  SUPPORTED_STT_LANGUAGES,
+  SUPPORTED_TTS_LANGUAGES,
+  type MayuraMode,
+  type SarvamSttLanguage,
+  type SarvamTtsLanguage,
+  buildRewriteSystemPrompt,
+  mapStyleToMayuraMode,
+  normalizeMayuraSourceLanguage,
+  normalizeSpeakerGender,
+  pickDefaultSpeaker,
+  splitTextIntoChunks,
+} from "@/lib/sarvam-helpers";
 
 /**
  * Server-only Sarvam AI client helpers.
  * Never import this file from a Client Component — it reads SARVAM_API_KEY.
  *
- * Verified against Sarvam API docs (Dec 2026):
- * - STT:  POST https://api.sarvam.ai/speech-to-text     (model: saaras:v4, mode: codemix, <= 30s)
- * - LLM:  POST https://api.sarvam.ai/v1/chat/completions (model: sarvam-105b)
- * - TTS:  POST https://api.sarvam.ai/text-to-speech      (model: bulbul:v4-flash, pace: 0.5–2.0)
+ * Verified against Sarvam API docs (Dec 2026) — see docs/sarvam-notes.md:
+ * - STT:      POST https://api.sarvam.ai/speech-to-text      (saaras:v4, mode: codemix, <= 30s)
+ * - LLM:      POST https://api.sarvam.ai/v2/chat/completions (sarvam-105b, reasoning_effort: null)
+ * - Fallback: POST https://api.sarvam.ai/translate           (mayura:v1, <= 1000 chars per chunk)
+ * - TTS:      POST https://api.sarvam.ai/text-to-speech      (bulbul:v4-flash, pace: 0.5–2.0)
  */
 
-export const SARVAM_API_BASE_URL = "https://api.sarvam.ai";
-
-export const SARVAM_STT_MODEL = "saaras:v4";
-export const SARVAM_STT_MODE = "codemix";
-export const SARVAM_LLM_MODEL = "sarvam-105b";
-export const SARVAM_TTS_MODEL = "bulbul:v4-flash";
-
-export const MAX_AUDIO_DURATION_SECONDS = 30;
-export const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
-export const MAX_REWRITE_INPUT_CHARS = 4000;
-export const MAX_TTS_TEXT_CHARS = 2500;
-
-export const SUPPORTED_STT_LANGUAGES = [
-  "unknown",
-  "hi-IN",
-  "bn-IN",
-  "kn-IN",
-  "ml-IN",
-  "mr-IN",
-  "od-IN",
-  "pa-IN",
-  "ta-IN",
-  "te-IN",
-  "en-IN",
-  "gu-IN",
-  "as-IN",
-  "ur-IN",
-  "ne-IN",
-  "kok-IN",
-  "ks-IN",
-  "sd-IN",
-  "sa-IN",
-  "sat-IN",
-  "mni-IN",
-  "brx-IN",
-  "mai-IN",
-  "doi-IN",
-] as const;
-
-export type SarvamSttLanguage = (typeof SUPPORTED_STT_LANGUAGES)[number];
-
-export const SUPPORTED_TTS_LANGUAGES = [
-  "hi-IN",
-  "bn-IN",
-  "ta-IN",
-  "te-IN",
-  "gu-IN",
-  "kn-IN",
-  "ml-IN",
-  "mr-IN",
-  "pa-IN",
-  "od-IN",
-  "en-IN",
-] as const;
-
-export type SarvamTtsLanguage = (typeof SUPPORTED_TTS_LANGUAGES)[number];
-
-export const LANGUAGE_LABELS: Record<string, string> = {
-  "en-IN": "English (India)",
-  "hi-IN": "Hindi",
-  "bn-IN": "Bengali",
-  "gu-IN": "Gujarati",
-  "kn-IN": "Kannada",
-  "ml-IN": "Malayalam",
-  "mr-IN": "Marathi",
-  "od-IN": "Odia",
-  "pa-IN": "Punjabi",
-  "ta-IN": "Tamil",
-  "te-IN": "Telugu",
-  "as-IN": "Assamese",
-  "ur-IN": "Urdu",
-  "ne-IN": "Nepali",
-  "kok-IN": "Konkani",
-  "ks-IN": "Kashmiri",
-  "sd-IN": "Sindhi",
-  "sa-IN": "Sanskrit",
-  "sat-IN": "Santali",
-  "mni-IN": "Manipuri",
-  "brx-IN": "Bodo",
-  "mai-IN": "Maithili",
-  "doi-IN": "Dogri",
+export {
+  DEFAULT_TTS_SPEAKER,
+  LANGUAGE_LABELS,
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_MAYURA_INPUT_CHARS,
+  MAX_REWRITE_INPUT_CHARS,
+  MAX_TTS_TEXT_CHARS,
+  SARVAM_API_BASE_URL,
+  SARVAM_LLM_MODEL,
+  SARVAM_STT_MODE,
+  SARVAM_STT_MODEL,
+  SARVAM_TRANSLATE_FALLBACK_MODEL,
+  SARVAM_TTS_MODEL,
+  SUPPORTED_STT_LANGUAGES,
+  SUPPORTED_TTS_LANGUAGES,
+  pickDefaultSpeaker,
+  type MayuraMode,
+  type SarvamSttLanguage,
+  type SarvamTtsLanguage,
 };
-
-/**
- * Verified bulbul:v4-flash persona speaker IDs from Sarvam's Voices docs.
- * Used as sensible defaults until a listener chooses a custom voice.
- */
-const DEFAULT_SPEAKER_BY_LANGUAGE: Partial<Record<SarvamTtsLanguage, string>> = {
-  "hi-IN": "roopa_hi_companion",
-  "en-IN": "sanchita_en_companion",
-};
-
-export const DEFAULT_TTS_SPEAKER = "shubh_enhi_companion";
 
 export type SarvamAudioCodec =
   | "wav"
@@ -212,12 +167,31 @@ function friendlySarvamError(status: number, message: string, requestId?: string
   return new SarvamApiError(message, status >= 400 ? status : 502, requestId);
 }
 
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  let attempt = 0;
+  while (true) {
+    const response = await fetch(url, init);
+    if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
+      const waitMs = 400 * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      attempt += 1;
+      continue;
+    }
+    return response;
+  }
+}
+
 /**
  * Step 1: Speech-to-text with saaras:v4 in codemix mode (max 30 seconds).
  */
 export interface TranscribeAudioInput {
   file: File;
   languageCode?: SarvamSttLanguage;
+  keyterms?: string[];
 }
 
 export interface TranscribeAudioResult {
@@ -230,6 +204,7 @@ export interface TranscribeAudioResult {
 export async function transcribeAudio({
   file,
   languageCode = "unknown",
+  keyterms,
 }: TranscribeAudioInput): Promise<TranscribeAudioResult> {
   const formData = new FormData();
   formData.append("file", file, file.name || "audio.webm");
@@ -237,7 +212,14 @@ export async function transcribeAudio({
   formData.append("mode", SARVAM_STT_MODE);
   formData.append("language_code", languageCode);
 
-  const response = await fetch(`${SARVAM_API_BASE_URL}/speech-to-text`, {
+  if (Array.isArray(keyterms) && keyterms.length > 0) {
+    for (const term of keyterms.slice(0, 50)) {
+      const cleaned = term.trim().slice(0, 64);
+      if (cleaned) formData.append("keyterms", cleaned);
+    }
+  }
+
+  const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/speech-to-text`, {
     method: "POST",
     headers: {
       "api-subscription-key": getSarvamApiKey(),
@@ -266,20 +248,25 @@ export async function transcribeAudio({
 }
 
 /**
- * Step 2: Rewrite directly into the listener's language and style using sarvam-105b.
- * Explains jargon, expands short forms from context, and adds nothing new.
+ * Step 2: Rewrite directly into the listener's language and style using sarvam-105b
+ * on the current V2 Chat Completions endpoint.
+ * Explains office/college jargon, expands short forms from context, preserves names,
+ * dates, and feelings, and adds nothing.
  */
 export interface RewriteMomentInput {
   text: string;
   targetLanguage: string;
   style: string;
   sourceLanguage?: string | null;
+  speakerGender?: string | null;
 }
 
 export interface RewriteMomentResult {
   requestId: string | null;
   text: string;
   model: string;
+  usedFallback?: boolean;
+  fallbackReason?: string | null;
 }
 
 export async function rewriteMoment({
@@ -299,24 +286,14 @@ export async function rewriteMoment({
     );
   }
 
-  const targetLabel = LANGUAGE_LABELS[targetLanguage] ?? targetLanguage;
   const sourceLabel = sourceLanguage
     ? LANGUAGE_LABELS[sourceLanguage] ?? sourceLanguage
     : "auto-detected";
 
-  const systemPrompt = [
-    `You rewrite short family and friend messages for a listener who prefers ${targetLabel} (${targetLanguage}) in a "${style}" style.`,
-    "Rules:",
-    "1. Write directly in the listener's language and style. Do NOT add introductions, explanations about your edit, labels, or quotation marks.",
-    "2. If there is technical jargon, explain it briefly and naturally in everyday words.",
-    "3. Expand short forms, abbreviations, or slang using context (for example, 'tmrw' -> tomorrow, 'doc' -> doctor or document depending on context).",
-    "4. Add NOTHING that is not in the original message. Keep names, numbers, dates, feelings, and facts faithful.",
-    "5. Keep it concise, natural to read aloud, and warm.",
-  ].join("\n");
-
+  const systemPrompt = buildRewriteSystemPrompt(targetLanguage, style);
   const userPrompt = `Source language: ${sourceLabel}\nMessage:\n${trimmed}`;
 
-  const response = await fetch(`${SARVAM_API_BASE_URL}/v1/chat/completions`, {
+  const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/v2/chat/completions`, {
     method: "POST",
     headers: createSarvamHeaders(),
     body: JSON.stringify({
@@ -359,18 +336,155 @@ export async function rewriteMoment({
     requestId: data.id ?? null,
     text: rewritten,
     model: data.model ?? SARVAM_LLM_MODEL,
+    usedFallback: false,
+    fallbackReason: null,
   };
 }
 
 /**
- * Step 3: Convert text to speech with bulbul:v4-flash and the listener's pace.
+ * Step 3 (Fallback ONLY): Translate via mayura:v1 on POST /translate.
+ * Automatically chunks input to respect mayura:v1's 1,000-character limit.
+ */
+export interface TranslateFallbackInput {
+  text: string;
+  targetLanguage: SarvamTtsLanguage;
+  sourceLanguage?: string | null;
+  style?: string;
+  speakerGender?: string | null;
+}
+
+export async function translateWithMayura({
+  text,
+  targetLanguage,
+  sourceLanguage,
+  style = "warm",
+  speakerGender,
+}: TranslateFallbackInput): Promise<RewriteMomentResult> {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new SarvamApiError("Text to translate cannot be empty.", 400);
+  }
+  if (!SUPPORTED_TTS_LANGUAGES.includes(targetLanguage)) {
+    throw new SarvamApiError(
+      `Unsupported Mayura target language "${targetLanguage}".`,
+      400
+    );
+  }
+
+  const sourceCode = normalizeMayuraSourceLanguage(sourceLanguage);
+  const mode = mapStyleToMayuraMode(style);
+  const normalizedGender = normalizeSpeakerGender(speakerGender);
+  const chunks = splitTextIntoChunks(trimmed, MAX_MAYURA_INPUT_CHARS);
+
+  const translatedChunks: string[] = [];
+  let lastRequestId: string | null = null;
+
+  for (const chunk of chunks) {
+    const payload: Record<string, unknown> = {
+      input: chunk,
+      source_language_code: sourceCode,
+      target_language_code: targetLanguage,
+      model: SARVAM_TRANSLATE_FALLBACK_MODEL,
+      mode,
+      numerals_format: "international",
+    };
+    if (normalizedGender) {
+      payload.speaker_gender = normalizedGender;
+    }
+
+    const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/translate`, {
+      method: "POST",
+      headers: createSarvamHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const { message, requestId } = parseErrorBody(await response.text());
+      throw friendlySarvamError(response.status, message, requestId);
+    }
+
+    const data = (await response.json()) as {
+      request_id?: string | null;
+      translated_text?: string;
+    };
+
+    const translated = data.translated_text?.trim();
+    if (!translated) {
+      throw new SarvamApiError(
+        "Sarvam Mayura returned an empty translation.",
+        502,
+        data.request_id ?? undefined
+      );
+    }
+
+    lastRequestId = data.request_id ?? lastRequestId;
+    translatedChunks.push(translated);
+  }
+
+  return {
+    requestId: lastRequestId,
+    text: translatedChunks.join(" "),
+    model: SARVAM_TRANSLATE_FALLBACK_MODEL,
+    usedFallback: true,
+    fallbackReason: null,
+  };
+}
+
+/**
+ * Primary rewrite flow: sarvam-105b first, Mayura ONLY as fallback when the LLM fails.
+ * Auth/credit/bad-input errors (400/402/403) are not masked by falling back.
+ */
+export async function rewriteWithFallback(
+  input: RewriteMomentInput & { targetLanguage: SarvamTtsLanguage }
+): Promise<RewriteMomentResult> {
+  try {
+    return await rewriteMoment(input);
+  } catch (error) {
+    // Do not mask missing keys, invalid input, or empty Sarvam credits
+    if (
+      error instanceof SarvamApiError &&
+      (error.status === 400 || error.status === 402 || error.status === 403 || error.status === 500) &&
+      error.message.includes("SARVAM_API_KEY")
+    ) {
+      throw error;
+    }
+    if (
+      error instanceof SarvamApiError &&
+      (error.status === 400 || error.status === 402 || error.status === 403)
+    ) {
+      throw error;
+    }
+
+    const reason =
+      error instanceof Error ? error.message : "Primary sarvam-105b rewrite failed.";
+    console.warn("sarvam-105b failed, falling back to mayura:v1:", reason);
+
+    const fallback = await translateWithMayura({
+      text: input.text,
+      targetLanguage: input.targetLanguage,
+      sourceLanguage: input.sourceLanguage,
+      style: input.style,
+      speakerGender: input.speakerGender,
+    });
+
+    return {
+      ...fallback,
+      usedFallback: true,
+      fallbackReason: reason,
+    };
+  }
+}
+
+/**
+ * Step 4: Convert text to speech with bulbul:v4-flash and the listener's pace.
  * Returns base64 audio plus a decoded Buffer ready to store in private Supabase Storage.
  */
 export interface SynthesizeSpeechInput {
   text: string;
   languageCode: SarvamTtsLanguage;
   pace?: number;
-  speaker?: string;
+  speaker?: string | null;
+  gender?: string | null;
   outputCodec?: SarvamAudioCodec;
   sampleRate?: number;
 }
@@ -390,6 +504,7 @@ export async function synthesizeSpeech({
   languageCode,
   pace = 1.0,
   speaker,
+  gender,
   outputCodec = "mp3",
   sampleRate = 24000,
 }: SynthesizeSpeechInput): Promise<SynthesizeSpeechResult> {
@@ -428,12 +543,9 @@ export async function synthesizeSpeech({
     );
   }
 
-  const chosenSpeaker =
-    speaker?.trim().toLowerCase() ||
-    DEFAULT_SPEAKER_BY_LANGUAGE[languageCode] ||
-    DEFAULT_TTS_SPEAKER;
+  const chosenSpeaker = pickDefaultSpeaker(languageCode, speaker, gender);
 
-  const response = await fetch(`${SARVAM_API_BASE_URL}/text-to-speech`, {
+  const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/text-to-speech`, {
     method: "POST",
     headers: createSarvamHeaders(),
     body: JSON.stringify({
