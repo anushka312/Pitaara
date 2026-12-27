@@ -9,28 +9,7 @@ import {
   transcribeAudio,
 } from "@/lib/sarvam";
 
-const ALLOWED_EXTENSIONS = new Set([
-  "wav",
-  "mp3",
-  "aac",
-  "aiff",
-  "ogg",
-  "opus",
-  "flac",
-  "mp4",
-  "m4a",
-  "amr",
-  "wma",
-  "webm",
-]);
-
-function isSupportedAudioFile(file: File): boolean {
-  if (file.type && (file.type.startsWith("audio/") || file.type === "video/webm" || file.type === "video/mp4")) {
-    return true;
-  }
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  return ALLOWED_EXTENSIONS.has(ext);
-}
+import { isValidAudioFile } from "@/lib/validation";
 
 /**
  * Lightweight RIFF/WAVE duration check so oversized WAV clips are rejected
@@ -121,7 +100,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isSupportedAudioFile(fileEntry)) {
+  if (!isValidAudioFile(fileEntry)) {
     return NextResponse.json(
       {
         error:
@@ -178,8 +157,20 @@ export async function POST(request: Request) {
     languageCode = candidate;
   }
 
+  // Optional keyterms (saaras:v4 supports up to 50 terms, 64 chars each)
+  const keytermsRaw = formData.getAll("keyterms");
+  const keyterms = keytermsRaw
+    .flatMap((entry) => (typeof entry === "string" ? entry.split(",") : []))
+    .map((term) => term.trim())
+    .filter((term) => term.length > 0 && term.length <= 64)
+    .slice(0, 50);
+
   try {
-    const result = await transcribeAudio({ file: fileEntry, languageCode });
+    const result = await transcribeAudio({
+      file: fileEntry,
+      languageCode,
+      keyterms: keyterms.length > 0 ? keyterms : undefined,
+    });
     return NextResponse.json({
       transcript: result.transcript,
       language_code: result.languageCode,

@@ -4,6 +4,7 @@ import { getJoinedCircle, isPostReleased } from "@/lib/circles-server";
 import { createSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Post } from "@/lib/types";
+import { isValidUuid } from "@/lib/validation";
 
 /**
  * GET /api/saves — lists the signed-in user's saved moments with fresh signed URLs.
@@ -129,9 +130,9 @@ export async function POST(request: Request) {
   }
 
   const postId = typeof body.post_id === "string" ? body.post_id.trim() : "";
-  if (!postId) {
+  if (!postId || !isValidUuid(postId)) {
     return NextResponse.json(
-      { error: "Please provide post_id." },
+      { error: "Please provide a valid post_id." },
       { status: 400 }
     );
   }
@@ -206,9 +207,9 @@ export async function DELETE(request: Request) {
     }
   }
 
-  if (!postId) {
+  if (!postId || !isValidUuid(postId)) {
     return NextResponse.json(
-      { error: "Please provide post_id." },
+      { error: "Please provide a valid post_id." },
       { status: 400 }
     );
   }

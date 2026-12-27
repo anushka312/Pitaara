@@ -5,7 +5,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:stage1": "node scripts/test-stage-1-voice.mjs",
+    "test:stage2": "node scripts/test-stage-2-auth.mjs",
+    "test:stage3": "node scripts/test-stage-3-circles.mjs",
+    "test:stage4": "node scripts/test-stage-4-posts.mjs",
+    "test:stage5": "node scripts/test-stage-5-recap.mjs",
+    "test:all": "npm run test:stage1 && npm run test:stage2 && npm run test:stage3 && npm run test:stage4 && npm run test:stage5"
   },
   "repository": {
     "type": "git",

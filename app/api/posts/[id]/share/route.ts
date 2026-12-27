@@ -3,6 +3,7 @@ import { requireApiProfile } from "@/lib/auth/server";
 import { getNextReleaseAt } from "@/lib/circles";
 import { getJoinedCircle } from "@/lib/circles-server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isValidUuid } from "@/lib/validation";
 
 /**
  * POST /api/posts/[id]/share
@@ -19,6 +20,9 @@ export async function POST(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid post id." }, { status: 400 });
+  }
   const admin = createAdminClient();
 
   const { data: post } = await admin

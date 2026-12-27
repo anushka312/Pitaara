@@ -10,11 +10,12 @@ import {
   isValidTimeZone,
   normalizeRecapTime,
 } from "@/lib/circles";
+import { createSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Circle, RecapDay } from "@/lib/types";
+import { USERNAME_PATTERN, isValidUuid } from "@/lib/validation";
 
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // skips confusing 0/O/1/I
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 
 function generateInviteCode(length = 8): string {
   const bytes = randomBytes(length);
@@ -29,13 +30,16 @@ interface CircleMemberSummary {
   user_id: string;
   username: string;
   name: string;
+  phone: string | null;
+  language: string;
   photo_path: string | null;
+  photo_url: string | null;
   role: string;
   status: "invited" | "joined";
   joined_at: string | null;
 }
 
-async function hydrateCirclesForUser(userId: string) {
+async function hydrateCirclesForUser(userId: string, origin?: string) {
   const admin = createAdminClient();
 
   const { data: myMemberships, error: membershipError } = await admin
@@ -80,12 +84,16 @@ async function hydrateCirclesForUser(userId: string) {
 
   const { data: memberProfiles, error: profilesError } = await admin
     .from("users")
-    .select("id, username, name, photo_path")
+    .select("id, username, name, phone, language, photo_path")
     .in("id", memberUserIds);
 
   if (profilesError) {
     throw new Error(profilesError.message);
   }
+
+  const signedPhotos = await createSignedMediaUrls(
+    (memberProfiles ?? []).map((p) => (p.photo_path as string | null) ?? null)
+  );
 
   const profileMap = new Map(
     (memberProfiles ?? []).map((p) => [p.id as string, p])
@@ -95,12 +103,16 @@ async function hydrateCirclesForUser(userId: string) {
   for (const row of allMembers ?? []) {
     const profile = profileMap.get(row.user_id as string);
     if (!profile) continue;
+    const photoPath = (profile.photo_path as string | null) ?? null;
     const list = membersByCircle.get(row.circle_id as string) ?? [];
     list.push({
       user_id: row.user_id as string,
       username: profile.username as string,
       name: profile.name as string,
-      photo_path: (profile.photo_path as string | null) ?? null,
+      phone: (profile.phone as string | null) ?? null,
+      language: (profile.language as string) || "en-IN",
+      photo_path: photoPath,
+      photo_url: photoPath ? signedPhotos.get(photoPath) ?? null : null,
       role: row.role as string,
       status: row.status as "invited" | "joined",
       joined_at: (row.joined_at as string | null) ?? null,
@@ -113,6 +125,7 @@ async function hydrateCirclesForUser(userId: string) {
     const members = membersByCircle.get(circle.id as string) ?? [];
     return {
       ...(circle as Circle),
+      invite_url: origin ? `${origin}/join/${circle.invite_code}` : `/join/${circle.invite_code}`,
       my_role: (mine?.role as string) ?? "member",
       my_status: (mine?.status as "invited" | "joined") ?? "invited",
       is_creator: circle.created_by === userId,
@@ -199,12 +212,13 @@ function parseRecapInput(body: Record<string, unknown>, partial = false) {
 /**
  * GET /api/circles — returns all circles and direct chats the user belongs to (or is invited to).
  */
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireApiProfile();
   if (!auth.ok) return auth.response;
 
   try {
-    const circles = await hydrateCirclesForUser(auth.profile.id);
+    const { origin } = new URL(request.url);
+    const circles = await hydrateCirclesForUser(auth.profile.id, origin);
     return NextResponse.json({ circles });
   } catch (err) {
     console.error("GET /api/circles error:", err);
@@ -518,9 +532,9 @@ export async function PATCH(request: Request) {
   }
 
   const circleId = typeof body.circle_id === "string" ? body.circle_id.trim() : "";
-  if (!circleId) {
+  if (!circleId || !isValidUuid(circleId)) {
     return NextResponse.json(
-      { error: "Please provide circle_id." },
+      { error: "Please provide a valid circle_id." },
       { status: 400 }
     );
   }

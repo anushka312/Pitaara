@@ -1,9 +1,27 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/server";
 import { SUPPORTED_TTS_LANGUAGES } from "@/lib/sarvam";
+import { createSignedMediaUrl, uploadPrivateFile } from "@/lib/storage";
+import {
+  MAX_PHOTO_BYTES,
+  USERNAME_PATTERN,
+  getSafeImageExtension,
+  isValidImageFile,
+} from "@/lib/validation";
 
-const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 const ALLOWED_LANGUAGES = new Set<string>(SUPPORTED_TTS_LANGUAGES);
+
+async function withSignedPhotoUrl<T extends { photo_path?: string | null }>(
+  profile: T | null
+): Promise<(T & { photo_url: string | null }) | null> {
+  if (!profile) return null;
+  const photoUrl = await createSignedMediaUrl(profile.photo_path ?? null);
+  return {
+    ...profile,
+    photo_url: photoUrl,
+  };
+}
 
 export async function GET() {
   const auth = await requireApiAuth();
@@ -34,7 +52,7 @@ export async function GET() {
       email: auth.user.email ?? null,
       provider,
     },
-    profile: profile ?? null,
+    profile: await withSignedPhotoUrl(profile),
     needs_onboarding: !profile,
   });
 }
@@ -43,15 +61,55 @@ export async function PATCH(request: Request) {
   const auth = await requireApiAuth();
   if (!auth.ok) return auth.response;
 
-  let body: Record<string, unknown>;
-  try {
-    const parsed = await request.json();
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return NextResponse.json({ error: "Expected a JSON object." }, { status: 400 });
+  const contentType = request.headers.get("content-type") ?? "";
+  let body: Record<string, unknown> = {};
+  let photoFile: File | null = null;
+
+  if (contentType.includes("multipart/form-data")) {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json(
+        { error: "Could not read the uploaded form data." },
+        { status: 400 }
+      );
     }
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+
+    for (const field of [
+      "username",
+      "name",
+      "age",
+      "gender",
+      "phone",
+      "language",
+      "style",
+      "speech_pace",
+      "voice_id",
+      "remove_photo",
+    ]) {
+      if (formData.has(field)) {
+        const val = formData.get(field);
+        if (typeof val === "string") {
+          body[field] = val;
+        }
+      }
+    }
+
+    const photoEntry = formData.get("photo");
+    if (photoEntry instanceof File && photoEntry.size > 0) {
+      photoFile = photoEntry;
+    }
+  } else {
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json({ error: "Expected a JSON object." }, { status: 400 });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
   }
 
   const { data: existing, error: lookupError } = await auth.supabase
@@ -171,6 +229,56 @@ export async function PATCH(request: Request) {
     updates.speech_pace = Number(pace.toFixed(2));
   }
 
+  if ("voice_id" in body) {
+    if (body.voice_id === null || body.voice_id === "") {
+      updates.voice_id = null;
+    } else if (
+      typeof body.voice_id === "string" &&
+      /^[a-z0-9_]{2,64}$/.test(body.voice_id.trim().toLowerCase())
+    ) {
+      updates.voice_id = body.voice_id.trim().toLowerCase();
+    } else {
+      return NextResponse.json(
+        { error: "voice_id must use lowercase letters, numbers, or underscores." },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (body.remove_photo === true || body.remove_photo === "true") {
+    updates.photo_path = null;
+  }
+
+  let photoWarning: string | null = null;
+  if (photoFile) {
+    if (photoFile.size > MAX_PHOTO_BYTES) {
+      return NextResponse.json(
+        { error: "Profile photo is too large. Please keep images under 5 MB." },
+        { status: 413 }
+      );
+    }
+    if (!isValidImageFile(photoFile)) {
+      return NextResponse.json(
+        { error: "Unsupported photo format. Please upload JPG, PNG, WebP, or GIF." },
+        { status: 400 }
+      );
+    }
+    const ext = getSafeImageExtension(photoFile);
+    const storagePath = `profiles/${auth.user.id}/${randomUUID()}.${ext}`;
+    const buffer = Buffer.from(await photoFile.arrayBuffer());
+    const uploaded = await uploadPrivateFile({
+      path: storagePath,
+      buffer,
+      contentType: photoFile.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+    });
+    if (uploaded.error) {
+      photoWarning =
+        "Profile saved, but photo upload failed. Create the private 'pitaara-media' bucket in Supabase Storage.";
+    } else {
+      updates.photo_path = uploaded.path;
+    }
+  }
+
   if (!existing) {
     if (typeof updates.username !== "string" || typeof updates.name !== "string") {
       return NextResponse.json(
@@ -205,11 +313,20 @@ export async function PATCH(request: Request) {
       );
     }
 
-    return NextResponse.json({ profile: created }, { status: 201 });
+    return NextResponse.json(
+      {
+        profile: await withSignedPhotoUrl(created),
+        warning: photoWarning,
+      },
+      { status: 201 }
+    );
   }
 
   if (Object.keys(updates).length === 0) {
-    return NextResponse.json({ profile: existing });
+    return NextResponse.json({
+      profile: await withSignedPhotoUrl(existing),
+      warning: photoWarning,
+    });
   }
 
   const { data: updated, error: updateError } = await auth.supabase
@@ -233,5 +350,8 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json({ profile: updated });
+  return NextResponse.json({
+    profile: await withSignedPhotoUrl(updated),
+    warning: photoWarning,
+  });
 }

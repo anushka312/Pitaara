@@ -4,6 +4,7 @@ import { getJoinedCircle, getJoinedCircleIds } from "@/lib/circles-server";
 import { createSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Circle, Post } from "@/lib/types";
+import { isValidUuid } from "@/lib/validation";
 
 /**
  * GET /api/recap?circle_id=...
@@ -21,6 +22,9 @@ export async function GET(request: Request) {
 
   let targetCircleIds: string[];
   if (circleId) {
+    if (!isValidUuid(circleId)) {
+      return NextResponse.json({ error: "Invalid circle_id." }, { status: 400 });
+    }
     const joined = await getJoinedCircle(circleId, auth.profile.id);
     if (!joined) {
       return NextResponse.json(
@@ -125,16 +129,18 @@ export async function GET(request: Request) {
 
   const boxPostIds = latestBoxPosts.map((p) => p.id);
 
-  const [{ data: senders }, { data: saveRows }, signedMap] = await Promise.all([
-    admin.from("users").select("id, name, username").in("id", senderIds),
+  const [{ data: senders }, { data: saveRows }] = await Promise.all([
+    admin.from("users").select("id, name, username, phone, photo_path").in("id", senderIds),
     admin
       .from("saves")
       .select("post_id")
       .eq("user_id", auth.profile.id)
       .in("post_id", boxPostIds),
-    createSignedMediaUrls(
-      latestBoxPosts.flatMap((p) => [p.audio_path, p.photo_path])
-    ),
+  ]);
+
+  const signedMap = await createSignedMediaUrls([
+    ...latestBoxPosts.flatMap((p) => [p.audio_path, p.photo_path]),
+    ...(senders ?? []).map((s) => (s.photo_path as string | null) ?? null),
   ]);
 
   const savedSet = new Set((saveRows ?? []).map((s) => s.post_id as string));
@@ -150,23 +156,34 @@ export async function GET(request: Request) {
   const groupMap = new Map<
     string,
     {
-      sender: { id: string; name: string; username: string };
+      sender: {
+        id: string;
+        name: string;
+        username: string;
+        phone: string | null;
+        photo_url: string | null;
+      };
       posts: Array<Record<string, unknown>>;
     }
   >();
 
   for (const post of latestBoxPosts) {
     const senderRow = senderMap.get(post.sender_id);
+    const senderPhotoPath = (senderRow?.photo_path as string | null) ?? null;
     const sender = senderRow
       ? {
           id: senderRow.id as string,
           name: senderRow.name as string,
           username: senderRow.username as string,
+          phone: (senderRow.phone as string | null) ?? null,
+          photo_url: senderPhotoPath ? signedMap.get(senderPhotoPath) ?? null : null,
         }
       : {
           id: post.sender_id,
           name: "Member",
           username: "member",
+          phone: null,
+          photo_url: null,
         };
     const circle = circleMap.get(post.circle_id);
 
@@ -221,9 +238,9 @@ export async function POST(request: Request) {
   }
 
   const circleId = typeof body.circle_id === "string" ? body.circle_id.trim() : "";
-  if (!circleId) {
+  if (!circleId || !isValidUuid(circleId)) {
     return NextResponse.json(
-      { error: "Please provide circle_id." },
+      { error: "Please provide a valid circle_id." },
       { status: 400 }
     );
   }
