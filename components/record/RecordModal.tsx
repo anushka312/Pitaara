@@ -34,12 +34,23 @@ export function RecordModal({
   const [errorKind, setErrorKind] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Image upload right inside the same modal alongside recording audio
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoFilename, setPhotoFilename] = useState<string | null>(null);
+
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
   const cancelledRef = useRef(false);
+  const photoDataUrlRef = useRef<string | null>(null);
+  const photoFilenameRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    photoDataUrlRef.current = photoDataUrl;
+    photoFilenameRef.current = photoFilename;
+  }, [photoDataUrl, photoFilename]);
 
   function cleanupMedia() {
     if (timerRef.current) {
@@ -61,6 +72,8 @@ export function RecordModal({
       setSeconds(0);
       setErrorKind(null);
       setErrorMsg(null);
+      setPhotoDataUrl(null);
+      setPhotoFilename(null);
     }
   }
 
@@ -108,7 +121,6 @@ export function RecordModal({
       const dataUrl = await blobToDataUrl(blob);
 
       if (!response.ok) {
-        // Still allow the user to continue to Check & edit with their audio + manual text
         savePendingDraft({
           audioDataUrl: dataUrl,
           audioFilename: filename,
@@ -116,8 +128,10 @@ export function RecordModal({
           durationSeconds: Math.max(1, Math.round(durationSec)),
           transcript: "",
           detectedLanguage: null,
+          photoDataUrl: photoDataUrlRef.current,
+          photoFilename: photoFilenameRef.current,
           deliveryMode: defaultDeliveryMode,
-          replyToPostId: replyTo?.postId ?? null,
+          replyToPostId: replyTo?.postId || null,
           replyToCircleId: replyTo?.circleId ?? null,
           replyToText: replyTo?.text ?? null,
         });
@@ -133,8 +147,10 @@ export function RecordModal({
         durationSeconds: Math.max(1, Math.round(durationSec)),
         transcript: data.transcript ?? "",
         detectedLanguage: data.language_code ?? null,
+        photoDataUrl: photoDataUrlRef.current,
+        photoFilename: photoFilenameRef.current,
         deliveryMode: defaultDeliveryMode,
-        replyToPostId: replyTo?.postId ?? null,
+        replyToPostId: replyTo?.postId || null,
         replyToCircleId: replyTo?.circleId ?? null,
         replyToText: replyTo?.text ?? null,
       });
@@ -221,6 +237,26 @@ export function RecordModal({
       recorderRef.current.stop();
       return;
     }
+    // If user picked a photo without recording audio, continue straight to Check & Edit
+    if (photoDataUrl) {
+      savePendingDraft({
+        audioDataUrl: null,
+        audioFilename: null,
+        audioMimeType: null,
+        durationSeconds: 0,
+        transcript: "",
+        detectedLanguage: null,
+        photoDataUrl,
+        photoFilename,
+        deliveryMode: defaultDeliveryMode,
+        replyToPostId: replyTo?.postId || null,
+        replyToCircleId: replyTo?.circleId ?? null,
+        replyToText: replyTo?.text ?? null,
+      });
+      onClose();
+      router.push("/record/check");
+      return;
+    }
     if (status === "idle") {
       void startRecording();
     }
@@ -250,6 +286,19 @@ export function RecordModal({
     await processAudioBlob(file, file.name, 0);
   }
 
+  async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg("Photo must be under 5 MB.");
+      return;
+    }
+    setErrorMsg(null);
+    const dataUrl = await blobToDataUrl(file);
+    setPhotoDataUrl(dataUrl);
+    setPhotoFilename(file.name);
+  }
+
   if (!open) return null;
 
   return (
@@ -262,7 +311,7 @@ export function RecordModal({
       <div className="w-full max-w-[390px] animate-pitaara-fade-up rounded-t-[36px] bg-cream px-6 pt-7 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-center shadow-2xl">
         <h2
           id="record-modal-title"
-          className="font-heading text-3xl text-plum"
+          className="font-heading text-4xl text-plum"
         >
           {t.recordTitle}
         </h2>
@@ -274,7 +323,7 @@ export function RecordModal({
           </div>
         ) : (
           <>
-            <div className="relative mx-auto my-7 flex h-40 w-40 items-center justify-center">
+            <div className="relative mx-auto my-5 flex h-36 w-36 items-center justify-center">
               {status === "recording" ? (
                 <span className="absolute inset-0 rounded-full bg-marigold animate-pitaara-pulse-ring" />
               ) : null}
@@ -282,20 +331,20 @@ export function RecordModal({
                 type="button"
                 onClick={status === "recording" ? handleDone : startRecording}
                 aria-label={status === "recording" ? t.done : t.recordTitle}
-                className="relative flex h-36 w-36 items-center justify-center rounded-full bg-marigold p-3 shadow-md transition active:scale-95"
+                className="relative flex h-32 w-32 items-center justify-center rounded-full bg-marigold p-3 shadow-md transition active:scale-95"
               >
                 <span className="flex h-full w-full items-center justify-center rounded-full bg-hot-pink text-white">
                   {status === "recording" ? (
-                    <svg viewBox="0 0 24 24" className="h-12 w-12" fill="currentColor">
+                    <svg viewBox="0 0 24 24" className="h-11 w-11" fill="currentColor">
                       <rect x="7" y="7" width="10" height="10" rx="2" />
                     </svg>
                   ) : (
-                    <svg viewBox="0 0 24 24" className="h-14 w-14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="9" y="3" width="6" height="11" rx="3" />
-                      <path d="M5 11a7 7 0 0 0 14 0" />
-                      <line x1="12" y1="18" x2="12" y2="21" />
-                      <line x1="9" y1="21" x2="15" y2="21" />
-                    </svg>
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src="/mic-icon.png"
+                      alt="Microphone"
+                      className="h-12 w-12 object-contain brightness-0 invert"
+                    />
                   )}
                 </span>
               </button>
@@ -307,8 +356,47 @@ export function RecordModal({
                 : t.tapToStart}
             </p>
 
+            {/* Image upload option right inside the same modal */}
+            <div className="mt-4">
+              {photoDataUrl ? (
+                <div className="relative mx-auto overflow-hidden rounded-2xl border-2 border-plum/30 bg-sand">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoDataUrl}
+                    alt="Selected photo"
+                    className="h-28 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoDataUrl(null);
+                      setPhotoFilename(null);
+                    }}
+                    className="absolute top-2 right-2 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-plum shadow-sm"
+                  >
+                    {t.removePhoto}
+                  </button>
+                </div>
+              ) : (
+                <label className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-plum/60 bg-white px-4 text-sm font-bold text-plum transition hover:bg-primary-soft/50">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8.5" cy="10.5" r="1.5" />
+                    <path d="m21 15-5-5-6 6-2-2-5 5" />
+                  </svg>
+                  <span>{t.addPhotoOptional}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={(e) => void handlePhotoUpload(e)}
+                    className="sr-only"
+                  />
+                </label>
+              )}
+            </div>
+
             {errorMsg ? (
-              <div className="mt-4 space-y-2 rounded-2xl bg-danger-soft p-3.5 text-left text-xs leading-relaxed text-ink">
+              <div className="mt-3 space-y-2 rounded-2xl bg-danger-soft p-3 text-left text-xs leading-relaxed text-ink">
                 <p className="font-bold text-hot-pink">
                   {errorKind === "permission" ? t.micDeniedTitle : errorMsg}
                 </p>
@@ -326,22 +414,12 @@ export function RecordModal({
                   >
                     {t.tryAgain}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      router.push("/record/check");
-                    }}
-                    className="rounded-full border border-plum bg-white px-3.5 py-1.5 font-bold text-plum"
-                  >
-                    {t.transcriptPlaceholder.slice(0, 12)}…
-                  </button>
                 </div>
               </div>
             ) : null}
 
-            {/* Audio upload fallback (works everywhere, including desktop/older phones) */}
-            <label className="mt-4 inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-plum underline underline-offset-2">
+            {/* Audio file upload fallback */}
+            <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-plum underline underline-offset-2">
               {t.uploadAudioInstead}
               <input
                 type="file"
@@ -351,8 +429,8 @@ export function RecordModal({
               />
             </label>
 
-            {/* Cancel | Done orange pills matching div-12.png */}
-            <div className="mt-6 grid grid-cols-2 gap-3">
+            {/* Cancel | Done orange pills */}
+            <div className="mt-5 grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={handleCancel}

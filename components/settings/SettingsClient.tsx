@@ -24,13 +24,6 @@ const LANGUAGE_OPTIONS = [
   { code: "te-IN", label: "Telugu · తెలుగు" },
 ];
 
-const STYLE_OPTIONS = [
-  { value: "warm", label: "Warm & friendly" },
-  { value: "simple", label: "Simple & clear" },
-  { value: "respectful", label: "Respectful" },
-  { value: "casual", label: "Casual" },
-];
-
 export function SettingsClient({
   email,
   initialProfile,
@@ -47,8 +40,6 @@ export function SettingsClient({
   const [phone, setPhone] = useState(initialProfile.phone ?? "");
   const [gender, setGender] = useState(initialProfile.gender ?? "");
   const [language, setLanguage] = useState(initialProfile.language || "en-IN");
-  const [style, setStyle] = useState(initialProfile.style || "warm");
-  const [speechPace, setSpeechPace] = useState(Number(initialProfile.speech_pace ?? 1.0));
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(initialPhotoUrl);
   const [saving, setSaving] = useState(false);
@@ -79,8 +70,6 @@ export function SettingsClient({
       formData.append("phone", phone.trim());
       formData.append("gender", gender);
       formData.append("language", language);
-      formData.append("style", style);
-      formData.append("speech_pace", String(speechPace));
       if (photoFile) {
         formData.append("photo", photoFile);
       }
@@ -147,7 +136,7 @@ export function SettingsClient({
       {success ? <Message tone="success">{success}</Message> : null}
 
       <form onSubmit={handleSave} className="space-y-4">
-        {/* Olive profile card matching onboarding step 1 */}
+        {/* Olive profile card (Listening Preferences removed) */}
         <section className="space-y-3.5 rounded-[30px] bg-olive p-5 text-white shadow-sm">
           <div className="flex items-center gap-3.5">
             <label className="relative cursor-pointer">
@@ -163,7 +152,7 @@ export function SettingsClient({
               />
             </label>
             <div className="min-w-0">
-              <p className="truncate font-heading text-2xl leading-tight text-white">
+              <p className="truncate font-heading text-3xl leading-tight text-white">
                 {name}
               </p>
               <p className="truncate text-xs font-semibold text-white/90">
@@ -241,53 +230,6 @@ export function SettingsClient({
           </div>
         </section>
 
-        {/* Coral listening preferences card matching onboarding step 2 */}
-        <section className="space-y-4 rounded-[30px] bg-coral p-5 text-white shadow-sm">
-          <h2 className="font-heading text-2xl text-white">{t.listeningTitle}</h2>
-
-          <div className="space-y-1">
-            <label htmlFor="set-style" className="block text-sm font-bold text-white">
-              {t.voiceStyle}
-            </label>
-            <select
-              id="set-style"
-              value={style}
-              onChange={(e) => setStyle(e.target.value)}
-              className="h-11 w-full rounded-xl bg-white px-3.5 text-base font-bold text-ink"
-            >
-              {STYLE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm font-bold text-white">
-              <label htmlFor="set-pace">{t.speechSpeed}</label>
-              <span className="rounded-full bg-white/25 px-3 py-0.5">
-                {speechPace.toFixed(1)}×
-              </span>
-            </div>
-            <input
-              id="set-pace"
-              type="range"
-              min={0.5}
-              max={2.0}
-              step={0.1}
-              value={speechPace}
-              onChange={(e) => setSpeechPace(Number(e.target.value))}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-white accent-[#24249C]"
-            />
-            <div className="flex justify-between text-xs font-bold text-white">
-              <span>{t.slow}</span>
-              <span>{t.medium}</span>
-              <span>{t.fast}</span>
-            </div>
-          </div>
-        </section>
-
         <BigButton type="submit" disabled={saving} variant="primary">
           {saving ? t.saving : t.saveAndContinue}
         </BigButton>
@@ -299,6 +241,14 @@ export function SettingsClient({
           className="pitaara-card flex min-h-[52px] items-center justify-between rounded-full px-5 text-sm font-bold text-plum"
         >
           <span>{t.savedMoments}</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+
+        <Link
+          href="/?replay=1"
+          className="pitaara-card flex min-h-[52px] items-center justify-between rounded-full px-5 text-sm font-bold text-ink"
+        >
+          <span>Watch opening animation</span>
           <span aria-hidden="true">›</span>
         </Link>
 

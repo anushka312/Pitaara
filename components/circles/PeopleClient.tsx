@@ -42,16 +42,6 @@ interface CircleItem {
   members: CircleMemberSummary[];
 }
 
-const DAYS: RecapDay[] = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-];
-
 export function PeopleClient({
   myUserId,
   initialTab = "friends",
@@ -66,15 +56,11 @@ export function PeopleClient({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Panels (opened from + Add friend, + Create group, Join with invite link)
-  const [panel, setPanel] = useState<"none" | "friend" | "group" | "join">("none");
+  // Panels (opened from + Add friend or Join with invite link)
+  const [panel, setPanel] = useState<"none" | "friend" | "join">("none");
 
   // Form states
   const [friendUsername, setFriendUsername] = useState("");
-  const [groupName, setGroupName] = useState("");
-  const [groupType, setGroupType] = useState<"family" | "friends">("family");
-  const [groupDay, setGroupDay] = useState<RecapDay>("sunday");
-  const [groupTime, setGroupTime] = useState("18:00");
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -142,39 +128,6 @@ export function PeopleClient({
       setFriendUsername("");
       setPanel("none");
       setSuccess("Chat ready!");
-      await loadCircles();
-    } catch {
-      setError(t.errorGeneric);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleCreateGroup(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/circles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: groupType,
-          name: groupName.trim(),
-          recap_day: groupDay,
-          recap_time: groupTime,
-          timezone: "Asia/Kolkata",
-        }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error ?? t.errorGeneric);
-        return;
-      }
-      setGroupName("");
-      setPanel("none");
-      setSuccess("Group created!");
       await loadCircles();
     } catch {
       setError(t.errorGeneric);
@@ -438,65 +391,7 @@ export function PeopleClient({
             ))
           )}
 
-          {panel === "group" ? (
-            <form
-              onSubmit={handleCreateGroup}
-              className="pitaara-card space-y-3 rounded-3xl p-5"
-            >
-              <input
-                type="text"
-                required
-                maxLength={60}
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="Group name (e.g. Anu ki family)"
-                className="h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                {(["family", "friends"] as const).map((gType) => (
-                  <button
-                    key={gType}
-                    type="button"
-                    onClick={() => setGroupType(gType)}
-                    className={`min-h-[42px] rounded-xl text-sm font-bold capitalize ${
-                      groupType === gType
-                        ? "bg-marigold text-ink"
-                        : "bg-surface-muted text-muted"
-                    }`}
-                  >
-                    {gType}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={groupDay}
-                  onChange={(e) => setGroupDay(e.target.value as RecapDay)}
-                  className="h-11 rounded-xl border border-line-strong bg-white px-3 text-sm font-semibold capitalize text-ink"
-                >
-                  {DAYS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="time"
-                  value={groupTime}
-                  onChange={(e) => setGroupTime(e.target.value)}
-                  className="h-11 rounded-xl border border-line-strong bg-white px-3 text-sm font-semibold text-ink"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <BigButton variant="outline" onClick={() => setPanel("none")}>
-                  {t.cancel}
-                </BigButton>
-                <BigButton type="submit" disabled={submitting}>
-                  {submitting ? t.saving : t.createGroup}
-                </BigButton>
-              </div>
-            </form>
-          ) : panel === "join" ? (
+          {panel === "join" ? (
             <form
               onSubmit={handleJoinCode}
               className="pitaara-card space-y-3 rounded-3xl p-5"
@@ -524,9 +419,12 @@ export function PeopleClient({
             </form>
           ) : (
             <div className="space-y-3 pt-1">
-              <BigButton variant="outline" onClick={() => setPanel("group")}>
+              <Link
+                href="/people/create-group"
+                className="inline-flex min-h-[54px] w-full items-center justify-center rounded-full border-2 border-plum bg-white px-6 py-3 text-base font-bold text-plum transition hover:bg-primary-soft active:scale-[0.98]"
+              >
                 {t.createGroup}
-              </BigButton>
+              </Link>
               <BigButton variant="outline" onClick={() => setPanel("join")}>
                 {t.joinInvite}
               </BigButton>
