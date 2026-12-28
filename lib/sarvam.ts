@@ -590,26 +590,6 @@ export async function synthesizeSpeech({
   };
 }
 
-function extractJsonObject(raw: string): Record<string, unknown> | null {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    const parsed = JSON.parse(cleaned.slice(start, end + 1)) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export interface TranslateUiStringsResult {
   strings: Record<string, string>;
   model: string;
@@ -618,8 +598,8 @@ export interface TranslateUiStringsResult {
   totalCount: number;
 }
 
-const UI_LLM_BATCH_MAX_KEYS = 28;
-const UI_LLM_BATCH_MAX_CHARS = 1100;
+const UI_MAYURA_BATCH_MAX_KEYS = 20;
+const UI_MAYURA_BATCH_MAX_CHARS = 750;
 
 function countTranslatedEntries(
   original: Record<string, string>,
@@ -635,6 +615,25 @@ function countTranslatedEntries(
   return count;
 }
 
+function maskPlaceholders(text: string): { masked: string; tokens: string[] } {
+  const tokens: string[] = [];
+  const masked = text.replace(/\{[a-zA-Z0-9_]+\}/g, (match) => {
+    const idx = tokens.push(match) - 1;
+    return `[[${idx}]]`;
+  });
+  return { masked, tokens };
+}
+
+function restorePlaceholders(text: string, tokens: string[], fallback: string): string {
+  let out = text;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const testPattern = new RegExp(`\\[\\[\\s*${i}\\s*\\]\\]`);
+    if (!testPattern.test(out)) return fallback;
+    out = out.replace(new RegExp(`\\[\\[\\s*${i}\\s*\\]\\]`, "g"), tokens[i]);
+  }
+  return out;
+}
+
 function buildKeyBatches(
   strings: Record<string, string>,
   maxKeys: number,
@@ -646,7 +645,7 @@ function buildKeyBatches(
 
   for (const key of Object.keys(strings)) {
     const val = strings[key].replace(/\n+/g, " ");
-    const entryLen = key.length + val.length + 8;
+    const entryLen = val.length + 1;
     if (
       current.length > 0 &&
       (current.length >= maxKeys || currentLen + entryLen > maxChars)
@@ -662,76 +661,17 @@ function buildKeyBatches(
   return batches;
 }
 
-async function translateBatchWithLlm(
-  batch: Array<[string, string]>,
-  targetLanguage: SarvamTtsLanguage,
-  targetLabel: string
-): Promise<{ entries: Record<string, string>; model: string }> {
-  const inputObj: Record<string, string> = {};
-  for (const [k, v] of batch) inputObj[k] = v;
-
-  const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/v2/chat/completions`, {
-    method: "POST",
-    headers: createSarvamHeaders(),
-    body: JSON.stringify({
-      model: SARVAM_LLM_MODEL,
-      messages: [
-        {
-          role: "system",
-          content: [
-            `You localize mobile app UI labels from English into warm, natural, concise ${targetLabel} (${targetLanguage}).`,
-            "Return ONLY a valid JSON object with the exact same keys as the input JSON.",
-            "Rules:",
-            "1. Keep every JSON key identical and unchanged.",
-            "2. Keep placeholders like {n}, {when}, {target}, {name}, {i}, {total}, {lang} intact verbatim.",
-            "3. Keep proper names like Pitaara, Google, Chrome, Safari, iPhone, Sarvam, Sarvam AI unchanged (or naturally transliterated if clearer).",
-            "4. Keep UI button labels short and natural for a mobile screen.",
-            "5. Output ONLY raw JSON — no markdown, commentary, or explanations.",
-          ].join("\n"),
-        },
-        {
-          role: "user",
-          content: JSON.stringify(inputObj),
-        },
-      ],
-      reasoning_effort: null,
-      temperature: 0.2,
-      max_tokens: 4096,
-    }),
-  });
-
-  if (!response.ok) {
-    const { message, requestId } = parseErrorBody(await response.text());
-    throw friendlySarvamError(response.status, message, requestId);
-  }
-
-  const data = (await response.json()) as {
-    model?: string;
-    choices?: Array<{ message?: { content?: string | null } }>;
-  };
-
-  const rawContent = data.choices?.[0]?.message?.content ?? "";
-  const parsed = extractJsonObject(rawContent);
-  if (!parsed) {
-    throw new SarvamApiError("Sarvam returned invalid JSON for UI translation batch.", 502);
-  }
-
-  const entries: Record<string, string> = {};
-  for (const [k, orig] of batch) {
-    const val = parsed[k];
-    entries[k] = typeof val === "string" && val.trim().length > 0 ? val.trim() : orig;
-  }
-
-  return { entries, model: data.model ?? SARVAM_LLM_MODEL };
-}
-
-async function translateBatchWithMayuraFallback(
+async function translateBatchWithMayura(
   batch: Array<[string, string]>,
   targetLanguage: SarvamTtsLanguage
 ): Promise<Record<string, string>> {
   const entries: Record<string, string> = {};
-  const joined = batch.map(([, val]) => val).join("\n");
+  const maskedBatch = batch.map(([key, orig]) => {
+    const { masked, tokens } = maskPlaceholders(orig);
+    return { key, orig, masked, tokens };
+  });
 
+  const joined = maskedBatch.map((item) => item.masked).join("\n");
   const translated = await translateWithMayura({
     text: joined,
     targetLanguage,
@@ -744,23 +684,25 @@ async function translateBatchWithMayuraFallback(
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
-  if (lines.length === batch.length) {
-    batch.forEach(([key, orig], idx) => {
-      entries[key] = lines[idx] || orig;
+  if (lines.length === maskedBatch.length) {
+    maskedBatch.forEach((item, idx) => {
+      const candidate = lines[idx] || item.orig;
+      entries[item.key] = restorePlaceholders(candidate, item.tokens, item.orig);
     });
     return entries;
   }
 
-  // Line count changed — translate keys individually so nothing is silently dropped to English
-  for (const [key, orig] of batch) {
+  // Line count changed — translate keys individually so nothing is dropped to English
+  for (const item of maskedBatch) {
     try {
       const single = await translateWithMayura({
-        text: orig,
+        text: item.masked,
         targetLanguage,
         sourceLanguage: "en-IN",
         style: "warm",
       });
-      entries[key] = single.text.trim() || orig;
+      const candidate = single.text.trim() || item.orig;
+      entries[item.key] = restorePlaceholders(candidate, item.tokens, item.orig);
     } catch (error) {
       if (
         error instanceof SarvamApiError &&
@@ -768,17 +710,16 @@ async function translateBatchWithMayuraFallback(
       ) {
         throw error;
       }
-      entries[key] = orig;
+      entries[item.key] = item.orig;
     }
   }
   return entries;
 }
 
 /**
- * Translates a flat UI string dictionary into one of the 11 supported Sarvam languages.
- * Chunks keys into small batches (~28 keys / <= 1,100 chars) so sarvam-105b never
- * truncates JSON output in Indic scripts. Falls back per-batch to mayura:v1 if needed.
- * Auth/credit/bad-input errors (400/402/403) and missing SARVAM_API_KEY are surfaced directly.
+ * Translates a flat UI string dictionary directly with mayura:v1 (/translate).
+ * (sarvam-105b is reserved for contextual voice/moment rewriting, not static UI labels.)
+ * Protects {placeholder} tokens and retries key-by-key if a batch changes line count.
  */
 export async function translateUiStrings({
   strings,
@@ -794,56 +735,22 @@ export async function translateUiStrings({
     );
   }
 
-  // Ensure API key exists before attempting LLM or fallback
+  // Ensure API key exists before attempting translation
   getSarvamApiKey();
 
   const keys = Object.keys(strings);
-  const targetLabel = LANGUAGE_LABELS[targetLanguage] ?? targetLanguage;
-  const batches = buildKeyBatches(strings, UI_LLM_BATCH_MAX_KEYS, UI_LLM_BATCH_MAX_CHARS);
-
+  const batches = buildKeyBatches(strings, UI_MAYURA_BATCH_MAX_KEYS, UI_MAYURA_BATCH_MAX_CHARS);
   const result: Record<string, string> = { ...strings };
-  let usedFallback = false;
-  let modelUsed = SARVAM_LLM_MODEL;
 
-  // Run batches with bounded concurrency (3) for fast response without hitting rate limits
+  // Run batches with bounded concurrency (3) for speed without hitting rate limits
   const concurrency = 3;
   for (let i = 0; i < batches.length; i += concurrency) {
     const slice = batches.slice(i, i + concurrency);
     const settled = await Promise.all(
-      slice.map(async (batch) => {
-        try {
-          const llmResult = await translateBatchWithLlm(batch, targetLanguage, targetLabel);
-          return { entries: llmResult.entries, model: llmResult.model, fallback: false };
-        } catch (error) {
-          if (
-            error instanceof SarvamApiError &&
-            (error.status === 400 ||
-              error.status === 402 ||
-              error.status === 403 ||
-              error.message.includes("SARVAM_API_KEY"))
-          ) {
-            throw error;
-          }
-          const reason =
-            error instanceof Error ? error.message : "Primary sarvam-105b UI batch failed.";
-          console.warn("sarvam-105b UI batch failed, falling back to mayura:v1:", reason);
-          const fallbackEntries = await translateBatchWithMayuraFallback(
-            batch,
-            targetLanguage
-          );
-          return {
-            entries: fallbackEntries,
-            model: SARVAM_TRANSLATE_FALLBACK_MODEL,
-            fallback: true,
-          };
-        }
-      })
+      slice.map((batch) => translateBatchWithMayura(batch, targetLanguage))
     );
-
     for (const part of settled) {
-      Object.assign(result, part.entries);
-      if (part.fallback) usedFallback = true;
-      else modelUsed = part.model;
+      Object.assign(result, part);
     }
   }
 
@@ -851,10 +758,11 @@ export async function translateUiStrings({
 
   return {
     strings: result,
-    model: usedFallback && translatedCount > 0 ? `${modelUsed}+${SARVAM_TRANSLATE_FALLBACK_MODEL}` : modelUsed,
-    usedFallback,
+    model: SARVAM_TRANSLATE_FALLBACK_MODEL,
+    usedFallback: false,
     translatedCount,
     totalCount: keys.length,
   };
 }
+
 

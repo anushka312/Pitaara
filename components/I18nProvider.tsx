@@ -167,7 +167,7 @@ export function I18nProvider({
   const requestSeqRef = useRef(0);
 
   const applyTranslatedPack = useCallback(
-    (next: UiLang | string, strings: Partial<UiStringMap>, model = "sarvam-105b") => {
+    (next: UiLang | string, strings: Partial<UiStringMap>, model = "mayura:v1") => {
       const code = normalizeUiLang(next);
       persistLangCookie(code);
       if (isBuiltInUiLang(code)) {
@@ -250,7 +250,7 @@ export function I18nProvider({
           return { ok: false, error: msg };
         }
 
-        const usedModel = data.model ?? "sarvam-105b";
+        const usedModel = data.model ?? "mayura:v1";
         const complete = hasEnoughTranslatedKeys(code, data.strings);
         if (!complete) {
           const msg = `Sarvam returned an incomplete ${code} translation. Please try again.`;
@@ -321,7 +321,7 @@ export function I18nProvider({
         if (cancelled || seq !== requestSeqRef.current || !data.strings) return;
         if (!hasEnoughTranslatedKeys(normalizedInitial, data.strings)) return;
 
-        const usedModel = data.model ?? "sarvam-105b";
+        const usedModel = data.model ?? "mayura:v1";
         const pack: CachedPack = {
           strings: data.strings,
           model: usedModel,

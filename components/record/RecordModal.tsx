@@ -15,15 +15,16 @@ import {
 
 const MAX_SECONDS = 30;
 const BAR_COUNT = 19;
-const IDLE_BARS = [
-  16, 30, 52, 34, 68, 54, 24, 80, 60, 38, 72, 46, 20, 56, 40, 28, 48, 32, 18,
-];
+const MIN_BAR_HEIGHT = 8;
+const MAX_BAR_HEIGHT = 96;
+const BAR_INDICES = Array.from({ length: BAR_COUNT }, (_, i) => i);
 
 /**
  * Exact Record screen from pitaara-ui_(1).html:
  * dark amber gradient (#8A3A0C -> #351503), #3D2732 close circle, #E3C4D4 label,
- * 19 colourful .pitaara-rec-bar bars (#FF8FC3, #FFC22E, #7CC4FF), 36px timer,
- * 88px white circle stop/record button with #6B3A50 ring & #B8430A square, "Type instead" ghost button.
+ * 19 colourful .pitaara-rec-bar bars (#FF8FC3, #FFC22E, #7CC4FF) driven purely by
+ * real-time microphone audio (no fake CSS animation), 36px timer,
+ * 88px white circle stop/record button with #6B3A50 ring & #B8430A square.
  */
 export function RecordModal({
   open,
@@ -42,7 +43,6 @@ export function RecordModal({
     "idle" | "recording" | "transcribing" | "error"
   >("idle");
   const [seconds, setSeconds] = useState(0);
-  const [levels, setLevels] = useState<number[]>(IDLE_BARS);
   const [errorKind, setErrorKind] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
@@ -52,6 +52,7 @@ export function RecordModal({
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
+  const barRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
@@ -63,6 +64,13 @@ export function RecordModal({
     photoDataUrlRef.current = photoDataUrl;
     photoFilenameRef.current = photoFilename;
   }, [photoDataUrl, photoFilename]);
+
+  function resetBars() {
+    for (let i = 0; i < BAR_COUNT; i += 1) {
+      const el = barRefs.current[i];
+      if (el) el.style.height = `${MIN_BAR_HEIGHT}px`;
+    }
+  }
 
   function cleanupMedia() {
     if (rafRef.current !== null) {
@@ -82,6 +90,7 @@ export function RecordModal({
       streamRef.current = null;
     }
     recorderRef.current = null;
+    resetBars();
   }
 
   const [prevOpen, setPrevOpen] = useState(open);
@@ -90,7 +99,6 @@ export function RecordModal({
     if (!open) {
       setStatus("idle");
       setSeconds(0);
-      setLevels(IDLE_BARS);
       setErrorKind(null);
       setErrorMsg(null);
       setPhotoDataUrl(null);
@@ -114,6 +122,7 @@ export function RecordModal({
     return () => {
       cleanupMedia();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function startWaveformMonitor(stream: MediaStream) {
@@ -127,29 +136,67 @@ export function RecordModal({
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext;
       if (!AudioCtx) return;
+
       const ctx = new AudioCtx();
       audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 64;
-      analyser.smoothingTimeConstant = 0.72;
+      analyser.fftSize = 256; // 128 frequency bins — sharp resolution in speech range
+      analyser.smoothingTimeConstant = 0.65;
       source.connect(analyser);
 
-      const bins = new Uint8Array(analyser.frequencyBinCount);
+      const freqBins = new Uint8Array(analyser.frequencyBinCount);
+      const timeData = new Uint8Array(analyser.fftSize);
+      const center = (BAR_COUNT - 1) / 2;
+
       const tick = () => {
-        analyser.getByteFrequencyData(bins);
-        const next: number[] = [];
-        for (let i = 0; i < BAR_COUNT; i += 1) {
-          const binIdx = Math.min(bins.length - 1, Math.floor((i / BAR_COUNT) * bins.length));
-          const val = bins[binIdx] / 255;
-          next.push(Math.round(16 + val * 72));
+        analyser.getByteFrequencyData(freqBins);
+        analyser.getByteTimeDomainData(timeData);
+
+        // Compute real-time RMS mic loudness (0..1)
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i += 1) {
+          const sample = (timeData[i] - 128) / 128;
+          sumSq += sample * sample;
         }
-        setLevels(next);
+        const rms = Math.sqrt(sumSq / timeData.length);
+        const loudness = Math.min(1, rms * 3.8);
+
+        // Map lower/mid human voice bins (~100 Hz – 4.5 kHz) symmetrically across 19 bars
+        const usableBins = Math.max(BAR_COUNT, Math.min(36, Math.floor(freqBins.length * 0.3)));
+
+        for (let i = 0; i < BAR_COUNT; i += 1) {
+          const el = barRefs.current[i];
+          if (!el) continue;
+
+          // Center bars track lower vocal fundamentals; outer bars track higher harmonics
+          const distFromCenter = Math.abs(i - center) / center; // 0 (center) .. 1 (edge)
+          const binStart = Math.floor(distFromCenter * (usableBins - 2));
+          const binEnd = Math.min(freqBins.length, binStart + 2);
+          let bandSum = 0;
+          for (let b = binStart; b < binEnd; b += 1) {
+            bandSum += freqBins[b];
+          }
+          const bandLevel = bandSum / (Math.max(1, binEnd - binStart) * 255);
+
+          // Blend live band energy with overall mic loudness for unmistakable voice reactivity
+          const combined = Math.min(1, bandLevel * 0.72 + loudness * 0.45);
+          const height = Math.round(
+            MIN_BAR_HEIGHT + combined * (MAX_BAR_HEIGHT - MIN_BAR_HEIGHT)
+          );
+          el.style.height = `${height}px`;
+        }
+
         rafRef.current = requestAnimationFrame(tick);
       };
+
       rafRef.current = requestAnimationFrame(tick);
     } catch {
-      // Keep CSS wave animation
+      // Leave bars at quiet resting height if Web Audio is unavailable
     }
   }
 
@@ -246,7 +293,6 @@ export function RecordModal({
         const ext = extensionForMimeType(mimeType);
         const blob = new Blob(chunksRef.current, { type: mimeType });
         cleanupMedia();
-        setLevels(IDLE_BARS);
 
         if (cancelledRef.current || blob.size === 0) return;
         void processAudioBlob(blob, `moment.${ext}`, Math.max(1, elapsed));
@@ -395,11 +441,16 @@ export function RecordModal({
               aria-hidden="true"
               className="flex h-[110px] items-center justify-center gap-[6px]"
             >
-              {levels.map((height, idx) => (
+              {BAR_INDICES.map((idx) => (
                 <span
                   key={idx}
-                  className="pitaara-rec-bar w-[5px] rounded-[3px]"
-                  style={{ height: `${height}px` }}
+                  ref={(el) => {
+                    barRefs.current[idx] = el;
+                  }}
+                  className={`pitaara-rec-bar w-[5px] rounded-[3px] ${
+                    status === "recording" ? "opacity-100" : "opacity-45"
+                  }`}
+                  style={{ height: `${MIN_BAR_HEIGHT}px` }}
                 />
               ))}
             </div>

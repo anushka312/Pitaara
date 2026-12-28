@@ -19,7 +19,7 @@ import {
 
 /**
  * Full 11-language selector page linked from Settings (/settings/language).
- * Translates the entire app UI using Sarvam AI (chunked sarvam-105b with mayura:v1 fallback)
+ * Translates the entire app UI directly using Sarvam AI mayura:v1
  * and persists the user's preferred language via PATCH /api/me.
  */
 export function LanguageClient({
@@ -86,7 +86,7 @@ export function LanguageClient({
       const sourceNote =
         result.model === "builtin"
           ? freshCopy.builtInLabel
-          : `${freshCopy.sarvamTranslatedLabel} (${result.model ?? "sarvam-105b"})`;
+          : `${freshCopy.sarvamTranslatedLabel} (${result.model ?? "mayura:v1"})`;
 
       setSuccess(`${meta.nativeName} · ${meta.englishName} — ${sourceNote}`);
       router.refresh();

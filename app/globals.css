@@ -269,17 +269,15 @@
   animation: pitaara-wiggle 3.5s infinite;
 }
 
-/* Record colourful bars exact rule */
+/* Record colourful bars — driven purely by real-time mic audio (no fake CSS animation) */
 .pitaara-rec-bar {
-  animation: pitaara-wave 1s ease-in-out infinite;
   background: #ff8fc3;
+  transition: height 60ms linear, opacity 150ms ease;
 }
 .pitaara-rec-bar:nth-child(3n) {
-  animation-delay: -0.3s;
   background: #ffc22e;
 }
 .pitaara-rec-bar:nth-child(3n + 1) {
-  animation-delay: -0.6s;
   background: #7cc4ff;
 }
 
