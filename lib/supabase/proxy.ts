@@ -7,6 +7,7 @@ const PUBLIC_PAGE_PREFIXES = [
   "/reset-password",
   "/auth",
   "/join",
+  "/demo",
 ];
 
 function isPublicPath(pathname: string): boolean {
