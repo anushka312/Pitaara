@@ -17,8 +17,9 @@ await test("uses current verified Sarvam models and limits", () => {
   assert.equal(helpers.SARVAM_STT_MODE, "transcribe");
   assert.equal(helpers.SARVAM_TRANSLATE_FALLBACK_MODEL, "mayura:v1");
   assert.equal(helpers.SARVAM_TRANSLATE_EXTENDED_MODEL, "sarvam-translate:v1");
-  assert.equal(helpers.SARVAM_TTS_MODEL, "bulbul:v3");
+  assert.equal(helpers.SARVAM_TTS_MODEL, "bulbul:v4-flash");
   assert.equal(helpers.DEFAULT_TTS_SPEAKER, "shubh");
+  assert.equal(helpers.DEFAULT_FEMALE_TTS_SPEAKER, "ishita_en_social");
   assert.equal(helpers.MAX_AUDIO_DURATION_SECONDS, 30);
   assert.equal(helpers.MAX_MAYURA_INPUT_CHARS, 1000);
   assert.equal(helpers.MAX_SARVAM_TRANSLATE_INPUT_CHARS, 2000);
@@ -37,11 +38,12 @@ await test("splits long text into <= 1000-char chunks for mayura:v1", () => {
   }
 });
 
-await test("picks verified bulbul:v3 speakers defaulting to shubh", () => {
+await test("picks verified bulbul:v4-flash speakers (shubh male, ishita_en_social female)", () => {
   assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, null), "shubh");
   assert.equal(helpers.pickDefaultSpeaker("ta-IN", null, null), "shubh");
   assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "male"), "shubh");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "female"), "roopa");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "female"), "ishita_en_social");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "aditi", "female"), "aditi");
   assert.equal(helpers.pickDefaultSpeaker("hi-IN", "Priya", null), "priya");
   assert.equal(helpers.pickDefaultSpeaker("hi-IN", "unknown_v4_persona", null), "shubh");
 });
@@ -49,8 +51,9 @@ await test("picks verified bulbul:v3 speakers defaulting to shubh", () => {
 await test("maps listener style to valid mayura:v1 modes", () => {
   assert.equal(helpers.mapStyleToMayuraMode("respectful"), "formal");
   assert.equal(helpers.mapStyleToMayuraMode("casual"), "code-mixed");
-  assert.equal(helpers.mapStyleToMayuraMode("warm"), "modern-colloquial");
-  assert.equal(helpers.mapStyleToMayuraMode("simple"), "modern-colloquial");
+  assert.equal(helpers.mapStyleToMayuraMode("modern"), "modern-colloquial");
+  assert.equal(helpers.mapStyleToMayuraMode("warm"), "classic-colloquial");
+  assert.equal(helpers.mapStyleToMayuraMode("simple"), "classic-colloquial");
 });
 
 await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
@@ -80,7 +83,9 @@ await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
       assert.equal(payload.model, "mayura:v1");
       assert.equal(payload.source_language_code, "hi-IN");
       assert.equal(payload.target_language_code, "ta-IN");
-      assert.equal(payload.mode, "modern-colloquial");
+      assert.equal(payload.mode, "classic-colloquial");
+      assert.equal(payload.output_script, "spoken-form-in-native");
+      assert.equal(payload.numerals_format, "native");
       return new Response(
         JSON.stringify({
           request_id: "req_tr_ta",
@@ -91,7 +96,7 @@ await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
     }
     if (String(url).endsWith("/text-to-speech")) {
       const payload = JSON.parse(init.body);
-      assert.equal(payload.model, "bulbul:v3");
+      assert.equal(payload.model, "bulbul:v4-flash");
       assert.equal(payload.speaker, "shubh");
       assert.equal(payload.language_code, "ta-IN");
       return new Response(
@@ -146,7 +151,9 @@ await test("mocked pipeline: English (en-IN) -> Hindi (hi-IN)", async () => {
       assert.equal(payload.model, "mayura:v1");
       assert.equal(payload.source_language_code, "en-IN");
       assert.equal(payload.target_language_code, "hi-IN");
-      assert.equal(payload.mode, "modern-colloquial");
+      assert.equal(payload.mode, "classic-colloquial");
+      assert.equal(payload.output_script, "spoken-form-in-native");
+      assert.equal(payload.numerals_format, "native");
       return new Response(
         JSON.stringify({
           request_id: "req_tr_hi",
@@ -157,7 +164,7 @@ await test("mocked pipeline: English (en-IN) -> Hindi (hi-IN)", async () => {
     }
     if (String(url).endsWith("/text-to-speech")) {
       const payload = JSON.parse(init.body);
-      assert.equal(payload.model, "bulbul:v3");
+      assert.equal(payload.model, "bulbul:v4-flash");
       assert.equal(payload.speaker, "shubh");
       assert.equal(payload.language_code, "hi-IN");
       return new Response(

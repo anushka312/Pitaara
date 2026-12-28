@@ -137,7 +137,7 @@ export function ChatClient({
         setError(postsData.error ?? t.errorGeneric);
         return;
       }
-      const nextPosts = postsData.posts ?? [];
+      const nextPosts = (postsData.posts ?? []).filter((p) => p.delivery !== "recap");
       seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
       initialLoadedRef.current = true;
       setPosts(nextPosts);
@@ -167,7 +167,7 @@ export function ChatClient({
           setError(postsData.error ?? t.errorGeneric);
           return;
         }
-        const nextPosts = postsData.posts ?? [];
+        const nextPosts = (postsData.posts ?? []).filter((p) => p.delivery !== "recap");
         seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
         initialLoadedRef.current = true;
         setPosts(nextPosts);
@@ -202,7 +202,7 @@ export function ChatClient({
         ]);
         if (!active || !postsRes.ok) return;
         const postsData = (await postsRes.json()) as { posts?: ChatPost[] };
-        const nextPosts = postsData.posts ?? [];
+        const nextPosts = (postsData.posts ?? []).filter((p) => p.delivery !== "recap");
         const brandNewFromOthers = nextPosts.filter(
           (p) => !seenPostIdsRef.current.has(p.id) && !p.is_mine
         );

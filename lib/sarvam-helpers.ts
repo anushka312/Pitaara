@@ -10,7 +10,7 @@ export const SARVAM_STT_MODE = "transcribe";
 export const SARVAM_LLM_MODEL = "sarvam-105b";
 export const SARVAM_TRANSLATE_FALLBACK_MODEL = "mayura:v1";
 export const SARVAM_TRANSLATE_EXTENDED_MODEL = "sarvam-translate:v1";
-export const SARVAM_TTS_MODEL = "bulbul:v3";
+export const SARVAM_TTS_MODEL = "bulbul:v4-flash";
 
 export const MAX_AUDIO_DURATION_SECONDS = 30;
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -112,12 +112,17 @@ export function isAllowedPipelineLanguage(
 }
 
 /**
- * Default bulbul:v3 speaker ("shubh", lowercase per Sarvam docs).
+ * Default bulbul:v4-flash speakers:
+ * - Male / default: "shubh"
+ * - Female: "ishita_en_social" (aditi also allowed if explicitly chosen)
  */
 export const DEFAULT_TTS_SPEAKER = "shubh";
+export const DEFAULT_FEMALE_TTS_SPEAKER = "ishita_en_social";
 
 export const VERIFIED_BULBUL_V3_SPEAKERS = new Set([
   "shubh",
+  "ishita_en_social",
+  "aditi",
   "aditya",
   "ritu",
   "priya",
@@ -159,17 +164,17 @@ export const VERIFIED_BULBUL_V3_SPEAKERS = new Set([
 export const VERIFIED_SPEAKERS_BY_LANGUAGE: Partial<
   Record<SarvamTtsLanguage, { default: string; male?: string; female?: string }>
 > = {
-  "en-IN": { default: "shubh", male: "shubh", female: "priya" },
-  "hi-IN": { default: "shubh", male: "shubh", female: "roopa" },
-  "bn-IN": { default: "shubh", male: "shubh", female: "rupali" },
-  "gu-IN": { default: "shubh", male: "shubh", female: "pooja" },
-  "kn-IN": { default: "shubh", male: "shubh", female: "kavya" },
-  "ml-IN": { default: "shubh", male: "shubh", female: "shruti" },
-  "mr-IN": { default: "shubh", male: "soham", female: "neha" },
-  "od-IN": { default: "shubh", male: "shubh", female: "priya" },
-  "pa-IN": { default: "shubh", male: "anand", female: "simran" },
-  "ta-IN": { default: "shubh", male: "gokul", female: "kavitha" },
-  "te-IN": { default: "shubh", male: "shubh", female: "kavitha" },
+  "en-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "hi-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "bn-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "gu-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "kn-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "ml-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "mr-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "od-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "pa-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "ta-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "te-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
 };
 
 export function normalizeSpeakerGender(
@@ -207,10 +212,10 @@ export function mapStyleToMayuraMode(style: string): MayuraMode {
   if (normalized.includes("casual") || normalized.includes("hinglish") || normalized.includes("code")) {
     return "code-mixed";
   }
-  if (normalized.includes("classic")) {
-    return "classic-colloquial";
+  if (normalized.includes("modern")) {
+    return "modern-colloquial";
   }
-  return "modern-colloquial";
+  return "classic-colloquial";
 }
 
 export function normalizeMayuraSourceLanguage(

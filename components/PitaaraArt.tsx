@@ -131,3 +131,78 @@ export function AvatarCircle({
     </span>
   );
 }
+
+/**
+ * Group avatar showing a clean 2x2 collage of member photos/initials inside a circle.
+ */
+export function GroupAvatar({
+  name,
+  members = [],
+  size = "md",
+  className = "",
+}: {
+  name: string;
+  members?: Array<{ name: string; photo_url?: string | null }>;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}) {
+  const sizeClass =
+    size === "sm"
+      ? "h-9 w-9 text-[9px]"
+      : size === "lg"
+      ? "h-[88px] w-[88px] text-[18px]"
+      : "h-[44px] w-[44px] text-[10px]";
+
+  const tiles = members.filter((m) => m.name?.trim() || m.photo_url).slice(0, 4);
+
+  if (tiles.length === 0) {
+    return <AvatarCircle name={name} size={size} className={className} />;
+  }
+
+  if (tiles.length === 1) {
+    return (
+      <AvatarCircle
+        name={tiles[0].name || name}
+        photoUrl={tiles[0].photo_url}
+        size={size}
+        className={className}
+      />
+    );
+  }
+
+  const gridClass = tiles.length === 2 ? "grid-cols-2 grid-rows-1" : "grid-cols-2 grid-rows-2";
+
+  return (
+    <span
+      aria-label={name}
+      className={`${sizeClass} ${gridClass} inline-grid flex-none gap-[1px] overflow-hidden rounded-full bg-white ring-1 ring-[#F1E6D6] ${className}`}
+    >
+      {tiles.map((member, idx) => {
+        const spanClass = tiles.length === 3 && idx === 0 ? "row-span-2" : "";
+        const initial = (member.name?.trim()?.[0] || "?").toUpperCase();
+        if (member.photo_url) {
+          return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={`${member.name}-${idx}`}
+              src={member.photo_url}
+              alt={member.name}
+              className={`${spanClass} h-full w-full object-cover`}
+            />
+          );
+        }
+        return (
+          <span
+            key={`${member.name}-${idx}`}
+            className={`${spanClass} ${avatarColorClass(
+              member.name || String(idx)
+            )} flex h-full w-full items-center justify-center font-bold leading-none`}
+            aria-hidden="true"
+          >
+            {initial}
+          </span>
+        );
+      })}
+    </span>
+  );
+}

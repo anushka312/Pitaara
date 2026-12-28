@@ -6,7 +6,7 @@ import { AudioPlayer } from "@/components/AudioPlayer";
 import { PhoneIcon, PlayIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { Parchi, type ParchiKind } from "@/components/Parchi";
-import { AvatarCircle } from "@/components/PitaaraArt";
+import { AvatarCircle, GroupAvatar } from "@/components/PitaaraArt";
 import { RecordModal } from "@/components/record/RecordModal";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useI18n } from "@/components/I18nProvider";
@@ -41,6 +41,7 @@ interface PostItem {
   id: string;
   circle_id: string;
   kind?: "voice" | "text";
+  delivery?: "now" | "recap";
   original_text: string | null;
   audio_url: string | null;
   photo_url?: string | null;
@@ -145,7 +146,7 @@ export function HomeFeedClient({
   const totalWaiting = recapCircles.reduce((sum, c) => sum + c.waiting_count, 0);
   const firstName = userName?.trim().split(/\s+/)[0] || userName;
 
-  // Honest parchi teasers: NEVER leak unreleased content when sealed.
+  // Honest parchi teasers: NEVER leak Pitaara message content on the Home screen.
   const teaserParchis = useMemo(() => {
     if (totalWaiting > 0) {
       const members = featuredCircle?.members ?? [];
@@ -169,27 +170,26 @@ export function HomeFeedClient({
       return {
         key: group.sender.id,
         senderName: group.sender.name.split(/\s+/)[0] || group.sender.name,
-        title: deriveShortTeaserTitle(
-          firstPost?.original_text,
-          firstPost?.kind ?? "text",
-          hasPhoto
-        ),
+        title: deriveShortTeaserTitle(null, firstPost?.kind ?? "text", hasPhoto),
         kind,
       };
     });
   }, [featuredCircle, recapGroups, t.sealedLabel, totalWaiting]);
 
-  // One row per person/circle in "Sent to you now" (latest message per conversation)
+  // One row per person/circle in "Sent to you now" (direct chat / immediate messages only, never Pitaara recap notes)
   const latestChats = useMemo(() => {
     const seenCircles = new Set<string>();
     const items: Array<{
       post: PostItem;
+      isDirect: boolean;
       displayName: string;
       photoUrl: string | null;
       profileUsername: string | null;
+      groupMembers: Array<{ name: string; photo_url?: string | null }>;
     }> = [];
 
     for (const post of posts) {
+      if (post.delivery === "recap") continue;
       if (seenCircles.has(post.circle_id)) continue;
       seenCircles.add(post.circle_id);
 
@@ -205,17 +205,20 @@ export function HomeFeedClient({
 
       const photoUrl = isDirect
         ? otherMember?.photo_url ?? (post.sender?.id !== myUserId ? post.sender?.photo_url ?? null : null)
-        : post.sender?.id !== myUserId
-        ? post.sender?.photo_url ?? null
         : null;
 
       const profileUsername = isDirect
         ? otherMember?.username ?? (post.sender?.id !== myUserId ? post.sender?.username ?? null : null)
-        : post.sender?.id !== myUserId
-        ? post.sender?.username ?? null
         : null;
 
-      items.push({ post, displayName, photoUrl, profileUsername });
+      const groupMembers = isDirect
+        ? []
+        : (circle?.members ?? []).map((m) => ({
+            name: m.name,
+            photo_url: m.photo_url ?? null,
+          }));
+
+      items.push({ post, isDirect, displayName, photoUrl, profileUsername, groupMembers });
       if (items.length >= 3) break;
     }
 
@@ -345,44 +348,68 @@ export function HomeFeedClient({
         </div>
       ) : (
         <div className="pitaara-card overflow-hidden">
-          {latestChats.map(({ post, displayName, photoUrl, profileUsername }, idx) => {
-            const snippet = post.original_text || "Voice moment";
-            const previewText =
-              post.sender?.id === myUserId ? `You: ${snippet}` : snippet;
-            return (
-              <div
-                key={post.circle_id}
-                className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
-                  idx > 0 ? "border-t border-[#F1E6D6]" : ""
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => profileUsername && openProfile(profileUsername)}
-                  aria-label={`Open ${displayName}’s profile`}
-                  className="flex-none cursor-pointer border-0 bg-transparent p-0"
+          {latestChats.map(
+            ({ post, isDirect, displayName, photoUrl, profileUsername, groupMembers }, idx) => {
+              const snippet = post.original_text || "Voice moment";
+              const previewText =
+                post.sender?.id === myUserId ? `You: ${snippet}` : snippet;
+              return (
+                <div
+                  key={post.circle_id}
+                  className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                    idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                  }`}
                 >
-                  <AvatarCircle
-                    name={displayName}
-                    photoUrl={photoUrl}
-                    size="md"
-                  />
-                </button>
-                <div className="min-w-0 flex-1 leading-[1.45]">
-                  <button
-                    type="button"
-                    onClick={() => profileUsername && openProfile(profileUsername)}
-                    className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
-                  >
-                    {displayName}
-                  </button>
-                  <Link
-                    href={`/chat/${post.circle_id}`}
-                    className="block truncate text-[13px] text-[#554D52]"
-                  >
-                    {previewText}
-                  </Link>
-                </div>
+                  {isDirect ? (
+                    <button
+                      type="button"
+                      onClick={() => profileUsername && openProfile(profileUsername)}
+                      aria-label={`Open ${displayName}’s profile`}
+                      className="flex-none cursor-pointer border-0 bg-transparent p-0"
+                    >
+                      <AvatarCircle
+                        name={displayName}
+                        photoUrl={photoUrl}
+                        size="md"
+                      />
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/chat/${post.circle_id}`}
+                      aria-label={`Open ${displayName}`}
+                      className="flex-none"
+                    >
+                      <GroupAvatar
+                        name={displayName}
+                        members={groupMembers}
+                        size="md"
+                      />
+                    </Link>
+                  )}
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    {isDirect ? (
+                      <button
+                        type="button"
+                        onClick={() => profileUsername && openProfile(profileUsername)}
+                        className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
+                      >
+                        {displayName}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/chat/${post.circle_id}`}
+                        className="block max-w-full truncate font-semibold text-[#1F1A1D]"
+                      >
+                        {displayName}
+                      </Link>
+                    )}
+                    <Link
+                      href={`/chat/${post.circle_id}`}
+                      className="block truncate text-[13px] text-[#554D52]"
+                    >
+                      {previewText}
+                    </Link>
+                  </div>
                 {post.audio_url ? (
                   <AudioPlayer
                     src={post.audio_url}
