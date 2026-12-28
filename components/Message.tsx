@@ -10,9 +10,9 @@ export interface MessageProps {
 }
 
 const toneClasses: Record<MessageTone, string> = {
-  info: "bg-accent-soft/85 border-[#EBB54A]/40 text-[#5B3900]",
+  info: "bg-cream border-line-strong text-ink",
   success: "bg-success-soft border-success/25 text-success",
-  error: "bg-danger-soft border-danger/25 text-[#9F1239]",
+  error: "bg-danger-soft border-danger/25 text-[#8C1C30]",
 };
 
 export function Message({
@@ -24,7 +24,7 @@ export function Message({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`animate-pitaara-fade-up rounded-2xl border px-4 py-3 text-[13.5px] font-medium leading-relaxed shadow-[0_2px_8px_-4px_rgba(34,20,26,0.08)] ${toneClasses[tone]} ${className}`}
+      className={`animate-pitaara-slide-in rounded-[20px] border px-4 py-3.5 text-sm font-medium leading-relaxed ${toneClasses[tone]} ${className}`}
     >
       {title ? <p className="mb-0.5 font-bold">{title}</p> : null}
       <div>{children}</div>

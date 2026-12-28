@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import {
+  CloseIcon,
   ImageIcon,
   MicIcon,
   UploadIcon,
@@ -18,8 +19,15 @@ import {
 } from "@/lib/recorder";
 
 const MAX_SECONDS = 30;
-const EQ_BARS = [14, 24, 18, 30, 22, 34, 20, 28, 16, 26, 18];
+const BAR_COUNT = 21;
+const IDLE_BARS = [
+  14, 22, 34, 20, 44, 30, 52, 24, 38, 60, 46, 62, 36, 50, 26, 42, 22, 34, 18, 26, 14,
+];
 
+/**
+ * Full-screen dark recording experience (#2E121F) with a real live Web Audio
+ * waveform while recording (gracefully respects prefers-reduced-motion).
+ */
 export function RecordModal({
   open,
   onClose,
@@ -32,11 +40,12 @@ export function RecordModal({
   replyTo?: { postId: string; circleId: string; text?: string | null } | null;
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [status, setStatus] = useState<
     "idle" | "recording" | "transcribing" | "error"
   >("idle");
   const [seconds, setSeconds] = useState(0);
+  const [levels, setLevels] = useState<number[]>(IDLE_BARS);
   const [errorKind, setErrorKind] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
@@ -44,6 +53,8 @@ export function RecordModal({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
@@ -57,6 +68,14 @@ export function RecordModal({
   }, [photoDataUrl, photoFilename]);
 
   function cleanupMedia() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -74,6 +93,7 @@ export function RecordModal({
     if (!open) {
       setStatus("idle");
       setSeconds(0);
+      setLevels(IDLE_BARS);
       setErrorKind(null);
       setErrorMsg(null);
       setPhotoDataUrl(null);
@@ -98,6 +118,44 @@ export function RecordModal({
       cleanupMedia();
     };
   }, [open]);
+
+  function startWaveformMonitor(stream: MediaStream) {
+    if (typeof window === "undefined") return;
+    const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.72;
+      source.connect(analyser);
+
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteFrequencyData(bins);
+        const next: number[] = [];
+        for (let i = 0; i < BAR_COUNT; i += 1) {
+          const binIdx = Math.min(bins.length - 1, Math.floor((i / BAR_COUNT) * bins.length));
+          const val = bins[binIdx] / 255;
+          const height = Math.round(14 + val * 74);
+          next.push(height);
+        }
+        setLevels(next);
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      // Fall back to static heights gracefully
+    }
+  }
 
   async function processAudioBlob(blob: Blob, filename: string, durationSec: number) {
     setStatus("transcribing");
@@ -124,33 +182,13 @@ export function RecordModal({
 
       const dataUrl = await blobToDataUrl(blob);
 
-      if (!response.ok) {
-        savePendingDraft({
-          audioDataUrl: dataUrl,
-          audioFilename: filename,
-          audioMimeType: blob.type || "audio/webm",
-          durationSeconds: Math.max(1, Math.round(durationSec)),
-          transcript: "",
-          detectedLanguage: null,
-          photoDataUrl: photoDataUrlRef.current,
-          photoFilename: photoFilenameRef.current,
-          deliveryMode: defaultDeliveryMode,
-          replyToPostId: replyTo?.postId || null,
-          replyToCircleId: replyTo?.circleId ?? null,
-          replyToText: replyTo?.text ?? null,
-        });
-        setErrorMsg(data.error ?? t.errorGeneric);
-        setStatus("error");
-        return;
-      }
-
       savePendingDraft({
         audioDataUrl: dataUrl,
         audioFilename: filename,
         audioMimeType: blob.type || "audio/webm",
         durationSeconds: Math.max(1, Math.round(durationSec)),
-        transcript: data.transcript ?? "",
-        detectedLanguage: data.language_code ?? null,
+        transcript: response.ok ? data.transcript ?? "" : "",
+        detectedLanguage: response.ok ? data.language_code ?? null : null,
         photoDataUrl: photoDataUrlRef.current,
         photoFilename: photoFilenameRef.current,
         deliveryMode: defaultDeliveryMode,
@@ -158,6 +196,12 @@ export function RecordModal({
         replyToCircleId: replyTo?.circleId ?? null,
         replyToText: replyTo?.text ?? null,
       });
+
+      if (!response.ok) {
+        setErrorMsg(data.error ?? t.errorGeneric);
+        setStatus("error");
+        return;
+      }
 
       onClose();
       router.push("/record/check");
@@ -202,20 +246,19 @@ export function RecordModal({
 
       recorder.onstop = () => {
         const elapsed = secondsRef.current;
-        const mimeType =
-          recorder.mimeType || chosen.mimeType || "audio/webm";
+        const mimeType = recorder.mimeType || chosen.mimeType || "audio/webm";
         const ext = extensionForMimeType(mimeType);
         const blob = new Blob(chunksRef.current, { type: mimeType });
         cleanupMedia();
+        setLevels(IDLE_BARS);
 
-        if (cancelledRef.current || blob.size === 0) {
-          return;
-        }
+        if (cancelledRef.current || blob.size === 0) return;
         void processAudioBlob(blob, `moment.${ext}`, Math.max(1, elapsed));
       };
 
       recorder.start(250);
       setStatus("recording");
+      startWaveformMonitor(stream);
 
       timerRef.current = setInterval(() => {
         secondsRef.current += 1;
@@ -304,140 +347,115 @@ export function RecordModal({
 
   if (!open) return null;
 
-  const progressPct = Math.min(100, (seconds / MAX_SECONDS) * 100);
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1E1016]/55 backdrop-blur-[4px]"
+      className="fixed inset-0 z-50 flex justify-center bg-desktop-bg/85"
       role="dialog"
       aria-modal="true"
       aria-labelledby="record-modal-title"
     >
-      <div className="pitaara-shell animate-pitaara-slide-up w-full max-w-[430px] rounded-t-[36px] border-t border-white/80 px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-center shadow-[0_-24px_60px_-12px_rgba(34,20,26,0.35)]">
-        {/* Bottom-sheet grab handle */}
-        <div
-          aria-hidden="true"
-          className="mx-auto mb-5 h-1.5 w-11 rounded-full bg-ink/15"
-        />
+      <div className="animate-pitaara-sheet-up flex min-h-dvh w-full max-w-[390px] flex-col justify-between bg-dark px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-white">
+        {/* Top bar */}
+        <header className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handleCancel}
+            aria-label={t.close}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-dark-line bg-dark-surface text-white transition-colors hover:bg-[#4d2538]"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-medium text-dark-muted">
+            {status === "recording"
+              ? t.recordingLabel
+              : status === "transcribing"
+              ? t.loading
+              : replyTo?.postId
+              ? t.reply
+              : lang === "hi"
+              ? "नई याद"
+              : "New moment"}
+          </span>
+          <span className="h-11 w-11" aria-hidden="true" />
+        </header>
 
-        <h2
-          id="record-modal-title"
-          className="font-title text-[1.65rem] font-extrabold tracking-[-0.03em] text-ink"
-        >
-          {t.recordTitle}
-        </h2>
-
+        {/* Center stage */}
         {status === "transcribing" ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <div className="relative flex h-20 w-20 items-center justify-center">
-              <span className="absolute inset-0 animate-spin rounded-full border-4 border-marigold/35 border-t-hot-pink" />
-              <MicIcon className="h-7 w-7 text-plum" />
-            </div>
-            <p className="mt-5 font-title text-base font-bold text-ink">
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+            <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-dark-line border-t-marigold" />
+            <p className="font-title text-xl font-bold text-white">
               {t.transcribing}
             </p>
           </div>
         ) : (
-          <>
-            {/* Sculptural Mic Button with Pulse Halos */}
-            <div className="relative mx-auto my-6 flex h-36 w-36 items-center justify-center">
-              {status === "recording" ? (
-                <>
-                  <span className="animate-pitaara-pulse-ring absolute inset-0 rounded-full bg-hot-pink/35" />
-                  <span
-                    className="animate-pitaara-pulse-ring absolute inset-2 rounded-full bg-marigold/45"
-                    style={{ animationDelay: "0.45s" }}
-                  />
-                </>
-              ) : null}
-              <button
-                type="button"
-                onClick={status === "recording" ? handleDone : startRecording}
-                aria-label={status === "recording" ? t.done : t.recordTitle}
-                className="relative flex h-[118px] w-[118px] cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#FFD66D] to-[#F59F1D] p-2.5 shadow-[0_14px_34px_-10px_rgba(229,32,90,0.45)] transition-transform duration-200 hover:scale-105 active:scale-92"
+          <div className="flex flex-1 flex-col items-center justify-center gap-8 py-6 text-center">
+            <div className="space-y-2">
+              <h2
+                id="record-modal-title"
+                className="font-title text-[28px] font-bold leading-[1.2] tracking-[-0.02em] text-white"
               >
-                <span className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-[#F4346E] via-[#E5205A] to-[#9B1D56] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.3)]">
-                  {status === "recording" ? (
-                    <span className="h-8 w-8 rounded-[9px] bg-white shadow-sm" />
-                  ) : (
-                    <MicIcon className="h-11 w-11 stroke-[2]" />
-                  )}
-                </span>
-              </button>
+                {lang === "hi"
+                  ? "आज की क्या ख़ास बात थी?"
+                  : "What made today, today?"}
+              </h2>
+              <p className="text-[15px] text-dark-muted">
+                {lang === "hi"
+                  ? "किसी भी भाषा में बोलें"
+                  : "Speak in any language"}
+              </p>
             </div>
 
-            {/* Live Recording EQ + Progress */}
-            {status === "recording" ? (
-              <div className="mx-auto mb-3 max-w-[260px] space-y-2">
-                <div className="flex h-8 items-center justify-center gap-1" aria-hidden="true">
-                  {EQ_BARS.map((h, i) => (
-                    <span
-                      key={i}
-                      className="animate-pitaara-eq w-1 rounded-full bg-hot-pink"
-                      style={{ height: `${h}px`, animationDelay: `${i * 70}ms` }}
-                    />
-                  ))}
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-marigold to-hot-pink transition-all duration-300"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
+            {/* Live Waveform */}
+            <div
+              className="flex h-[108px] w-full items-center justify-center gap-[5px]"
+              aria-hidden="true"
+            >
+              {levels.map((height, idx) => (
+                <span
+                  key={idx}
+                  className={`w-[5px] rounded-full transition-[height] duration-100 ${
+                    status === "recording"
+                      ? idx % 3 === 0
+                        ? "bg-marigold"
+                        : "bg-peach"
+                      : "bg-dark-line"
+                  }`}
+                  style={{ height: `${height}px` }}
+                />
+              ))}
+            </div>
+
+            {/* Timer */}
+            <div className="text-[18px] font-semibold tabular-nums">
+              <span className="text-white">{formatTimer(seconds)}</span>
+              <span className="text-dark-muted"> / {formatTimer(MAX_SECONDS)}</span>
+            </div>
+
+            {/* Optional photo preview */}
+            {photoDataUrl ? (
+              <div className="relative w-full overflow-hidden rounded-[20px] border border-dark-line bg-dark-surface">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoDataUrl}
+                  alt="Selected photo"
+                  className="h-28 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoDataUrl(null);
+                    setPhotoFilename(null);
+                  }}
+                  className="absolute top-2.5 right-2.5 cursor-pointer rounded-[12px] bg-dark px-3 py-1 text-xs font-semibold text-white"
+                >
+                  {t.removePhoto}
+                </button>
               </div>
             ) : null}
 
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3.5 py-1.5 text-xs font-bold tabular-nums text-ink">
-              {status === "recording" ? (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-hot-pink animate-pulse" />
-                  <span>
-                    {t.recordingLabel} · {formatTimer(seconds)} / {formatTimer(MAX_SECONDS)}
-                  </span>
-                </>
-              ) : (
-                <span className="text-muted">{t.tapToStart}</span>
-              )}
-            </p>
-
-            {/* Optional Photo Attachment */}
-            <div className="mt-5">
-              {photoDataUrl ? (
-                <div className="pitaara-polaroid relative mx-auto rounded-2xl">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photoDataUrl}
-                    alt="Selected photo"
-                    className="h-28 w-full rounded-xl object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhotoDataUrl(null);
-                      setPhotoFilename(null);
-                    }}
-                    className="absolute top-3.5 right-3.5 cursor-pointer rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-plum shadow-sm"
-                  >
-                    {t.removePhoto}
-                  </button>
-                </div>
-              ) : (
-                <label className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-plum/35 bg-white/85 px-4 text-sm font-bold text-plum transition hover:border-plum hover:bg-primary-soft/60">
-                  <ImageIcon className="h-4 w-4" />
-                  <span>{t.addPhotoOptional}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={(e) => void handlePhotoUpload(e)}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-            </div>
-
             {errorMsg ? (
-              <div className="mt-3 space-y-2 rounded-2xl border border-danger/20 bg-danger-soft p-3.5 text-left text-xs leading-relaxed text-ink">
-                <p className="font-bold text-[#9F1239]">
+              <div className="w-full space-y-2 rounded-[20px] border border-dark-line bg-dark-surface p-4 text-left text-xs leading-relaxed text-dark-muted">
+                <p className="font-bold text-peach">
                   {errorKind === "permission" ? t.micDeniedTitle : errorMsg}
                 </p>
                 {errorKind === "permission" ? (
@@ -446,49 +464,78 @@ export function RecordModal({
                     <p>{t.micDeniedSafari}</p>
                   </>
                 ) : null}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={startRecording}
-                    className="cursor-pointer rounded-full bg-plum px-3.5 py-1.5 font-bold text-white"
-                  >
-                    {t.tryAgain}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={startRecording}
+                  className="mt-1 inline-flex h-9 cursor-pointer items-center rounded-[12px] bg-marigold px-4 text-xs font-bold text-ink"
+                >
+                  {t.tryAgain}
+                </button>
               </div>
             ) : null}
+          </div>
+        )}
 
-            {/* Upload audio file option */}
-            <label className="mt-3.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-surface-muted/80 px-3.5 py-1.5 text-xs font-bold text-muted transition hover:bg-surface-muted hover:text-plum">
-              <UploadIcon className="h-3.5 w-3.5" />
-              <span>{t.uploadAudioInstead}</span>
-              <input
-                type="file"
-                accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.webm"
-                onChange={handleFileUpload}
-                className="sr-only"
-              />
-            </label>
+        {/* Bottom single main action + subtle secondary controls */}
+        {status !== "transcribing" ? (
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={status === "recording" ? handleDone : startRecording}
+              className={`flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17px] text-[15px] font-bold transition-colors active:scale-[0.98] ${
+                status === "recording"
+                  ? "bg-marigold text-ink"
+                  : "bg-plum text-white hover:bg-plum-hover"
+              }`}
+            >
+              {status === "recording" ? (
+                <>
+                  <span className="h-3 w-3 rounded-[3px] bg-ink" />
+                  <span>{t.done}</span>
+                </>
+              ) : (
+                <>
+                  <MicIcon className="h-[18px] w-[18px]" />
+                  <span>{t.tapToStart.split(" (")[0]}</span>
+                </>
+              )}
+            </button>
 
-            {/* Cancel / Done dual actions */}
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="flex min-h-[50px] cursor-pointer items-center justify-center rounded-2xl border border-line-strong bg-white text-[14.5px] font-bold text-ink shadow-xs transition hover:bg-surface-muted active:scale-[0.98]"
-              >
-                {t.cancel}
-              </button>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-dark-line bg-dark-surface text-xs font-semibold text-white/90 hover:bg-[#4d2538]">
+                <ImageIcon className="h-4 w-4" />
+                <span>{photoDataUrl ? t.changePhoto : t.photo}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => void handlePhotoUpload(e)}
+                  className="sr-only"
+                />
+              </label>
+
+              <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-dark-line bg-dark-surface text-xs font-semibold text-white/90 hover:bg-[#4d2538]">
+                <UploadIcon className="h-4 w-4" />
+                <span>{lang === "hi" ? "ऑडियो चुनें" : "Upload audio"}</span>
+                <input
+                  type="file"
+                  accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.webm"
+                  onChange={handleFileUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {photoDataUrl && status === "idle" ? (
               <button
                 type="button"
                 onClick={handleDone}
-                className="flex min-h-[50px] cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-b from-[#F58032] to-[#DC611A] text-[14.5px] font-bold text-white shadow-[0_10px_22px_-10px_rgba(236,112,36,0.55),inset_0_1px_0_rgba(255,255,255,0.25)] transition hover:brightness-105 active:scale-[0.98]"
+                className="flex h-[50px] w-full cursor-pointer items-center justify-center rounded-[17px] bg-cream text-[15px] font-bold text-ink"
               >
-                {t.done}
+                {t.next}
               </button>
-            </div>
-          </>
-        )}
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

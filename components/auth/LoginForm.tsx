@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { BigButton } from "@/components/BigButton";
-import { PlayIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
@@ -40,33 +39,24 @@ export function LoginForm({
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          password,
-          next: nextPath ?? undefined,
-        }),
+        body: JSON.stringify({ email, password, next: nextPath ?? undefined }),
       });
-
       const data = (await response.json()) as {
         error?: string;
         message?: string;
         needs_confirmation?: boolean;
         redirect_to?: string;
       };
-
       if (!response.ok) {
         setError(data.error ?? t.errorGeneric);
         return;
       }
-
       if (data.needs_confirmation) {
         setInfo(
-          data.message ??
-            "Check your email for a confirmation link before logging in."
+          data.message ?? "Check your email for a confirmation link before logging in."
         );
         return;
       }
-
       router.push(data.redirect_to ?? "/home");
       router.refresh();
     } catch {
@@ -80,20 +70,15 @@ export function LoginForm({
     setError(null);
     setInfo(null);
     setGoogleLoading(true);
-
     try {
       const supabase = createClient();
       const callbackUrl = nextPath
         ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
         : `${window.location.origin}/auth/callback`;
-
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: {
-          redirectTo: callbackUrl,
-        },
+        options: { redirectTo: callbackUrl },
       });
-
       if (oauthError) {
         setError(friendlyAuthError(oauthError, "Could not start Google login."));
         setGoogleLoading(false);
@@ -109,15 +94,8 @@ export function LoginForm({
       {error ? <Message tone="error">{error}</Message> : null}
       {info ? <Message tone="success">{info}</Message> : null}
 
-      <div className="pitaara-card animate-pitaara-fade-up rounded-[30px] p-5 sm:p-6">
-        {/* Sliding segmented control */}
-        <div className="relative mb-6 grid grid-cols-2 rounded-2xl bg-surface-muted p-1">
-          <span
-            aria-hidden="true"
-            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[14px] bg-white shadow-[0_2px_8px_rgba(34,20,26,0.09)] transition-transform duration-250 ease-out ${
-              mode === "signup" ? "translate-x-full" : "translate-x-0"
-            }`}
-          />
+      <div className="pitaara-card space-y-5 p-5">
+        <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
           <button
             type="button"
             onClick={() => {
@@ -125,8 +103,8 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`relative z-10 min-h-[42px] cursor-pointer rounded-[14px] text-sm font-bold capitalize transition-colors ${
-              mode === "login" ? "text-plum" : "text-muted hover:text-ink"
+            className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold capitalize transition-colors ${
+              mode === "login" ? "bg-surface text-ink" : "text-muted hover:text-ink"
             }`}
           >
             {t.login}
@@ -138,8 +116,8 @@ export function LoginForm({
               setError(null);
               setInfo(null);
             }}
-            className={`relative z-10 min-h-[42px] cursor-pointer rounded-[14px] text-sm font-bold capitalize transition-colors ${
-              mode === "signup" ? "text-plum" : "text-muted hover:text-ink"
+            className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold capitalize transition-colors ${
+              mode === "signup" ? "bg-surface text-ink" : "text-muted hover:text-ink"
             }`}
           >
             {t.signUp}
@@ -148,10 +126,7 @@ export function LoginForm({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label
-              htmlFor="auth-email"
-              className="block text-[13px] font-bold tracking-tight text-ink"
-            >
+            <label htmlFor="auth-email" className="block text-[13px] font-bold text-ink">
               {t.email}
             </label>
             <input
@@ -162,22 +137,19 @@ export function LoginForm({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="name@example.com"
-              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
+              className="pitaara-input h-12 w-full px-4 text-[15px]"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label
-                htmlFor="auth-password"
-                className="block text-[13px] font-bold tracking-tight text-ink"
-              >
+              <label htmlFor="auth-password" className="block text-[13px] font-bold text-ink">
                 {t.password}
               </label>
               {mode === "login" ? (
                 <Link
                   href="/forgot-password"
-                  className="text-xs font-bold text-plum hover:underline underline-offset-4"
+                  className="text-xs font-semibold text-plum hover:underline underline-offset-4"
                 >
                   {t.forgotPassword}
                 </Link>
@@ -192,11 +164,9 @@ export function LoginForm({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={
-                mode === "signup"
-                  ? `At least ${MIN_PASSWORD_LENGTH} characters`
-                  : "••••••••"
+                mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "••••••••"
               }
-              className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
+              className="pitaara-input h-12 w-full px-4 text-[15px]"
             />
           </div>
 
@@ -204,7 +174,7 @@ export function LoginForm({
             type="submit"
             variant="primary"
             disabled={loading || googleLoading}
-            className="mt-2 capitalize"
+            className="capitalize"
           >
             {loading
               ? mode === "signup"
@@ -215,19 +185,19 @@ export function LoginForm({
               : t.login}
           </BigButton>
 
-          <div className="flex items-center gap-3 py-1">
-            <span className="h-px flex-1 bg-line-strong" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-subtle">
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-subtle">
               {t.or}
             </span>
-            <span className="h-px flex-1 bg-line-strong" />
+            <span className="h-px flex-1 bg-line" />
           </div>
 
           <button
             type="button"
             disabled={loading || googleLoading}
             onClick={handleGoogleLogin}
-            className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-line-strong bg-white px-4 text-[14.5px] font-bold text-ink shadow-[0_2px_8px_-3px_rgba(34,20,26,0.08)] transition-all hover:bg-surface-warm hover:border-ink/25 active:scale-[0.98] disabled:opacity-55"
+            className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-[17px] border border-line-strong bg-surface px-4 text-[14.5px] font-bold text-ink transition-colors hover:bg-surface-muted disabled:opacity-55"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
               <path
@@ -256,15 +226,14 @@ export function LoginForm({
         </form>
       </div>
 
-      <div className="flex justify-center">
+      <p className="text-center">
         <Link
           href="/?replay=1"
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/70 px-4 py-2 text-xs font-bold text-plum shadow-xs transition hover:bg-white hover:border-plum/30"
+          className="text-xs font-semibold text-muted underline underline-offset-4 hover:text-ink"
         >
-          <PlayIcon className="h-3 w-3" />
-          <span>Watch opening animation</span>
+          Watch opening animation
         </Link>
-      </div>
+      </p>
     </div>
   );
 }

@@ -23,12 +23,10 @@ export function ResetPasswordForm() {
       setError(`Please choose a password with at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
-
     if (password !== confirmPassword) {
       setError("Passwords do not match. Please type the same password twice.");
       return;
     }
-
     setSubmitting(true);
     try {
       const response = await fetch("/api/auth/reset-password", {
@@ -36,18 +34,15 @@ export function ResetPasswordForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, confirmPassword }),
       });
-
       const data = (await response.json()) as {
         error?: string;
         message?: string;
         redirect_to?: string;
       };
-
       if (!response.ok) {
         setError(data.error ?? "Could not update your password.");
         return;
       }
-
       setNotice(data.message ?? "Your password has been updated.");
       setTimeout(() => {
         router.push(data.redirect_to ?? "/home");
@@ -61,7 +56,7 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="pitaara-card space-y-4 rounded-[30px] p-6">
+    <form onSubmit={handleSubmit} className="pitaara-card space-y-4 p-5">
       {error ? <Message tone="error">{error}</Message> : null}
       {notice ? <Message tone="success">{notice}</Message> : null}
 
@@ -78,15 +73,12 @@ export function ResetPasswordForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="At least 8 characters"
-          className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
+          className="pitaara-input h-12 w-full px-4 text-[15px]"
         />
       </div>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="confirm-password"
-          className="block text-[13px] font-bold text-ink"
-        >
+        <label htmlFor="confirm-password" className="block text-[13px] font-bold text-ink">
           Confirm new password
         </label>
         <input
@@ -98,7 +90,7 @@ export function ResetPasswordForm() {
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           placeholder="Repeat your new password"
-          className="pitaara-input h-12 w-full rounded-2xl px-4 text-[15px]"
+          className="pitaara-input h-12 w-full px-4 text-[15px]"
         />
       </div>
 
