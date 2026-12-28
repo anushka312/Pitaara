@@ -19,6 +19,13 @@ interface SavedPost {
   photo_url: string | null;
   sender: { id: string; name: string; username: string } | null;
   circle: { id: string; name: string | null; type: string } | null;
+  translation?: {
+    text: string;
+    audio_url: string | null;
+    language?: string;
+    speech_pace?: number;
+    cached?: boolean;
+  } | null;
 }
 
 /**
@@ -154,9 +161,11 @@ export function SavedClient({
             <div className="pitaara-card overflow-hidden">
               {listSaves.map((post, idx) => {
                 const name = post.sender?.name ?? "Member";
+                const displayText = post.translation?.text || post.original_text;
+                const displayAudio = post.translation?.audio_url || post.audio_url;
                 const subtitle = deriveShortTeaserTitle(
-                  post.original_text,
-                  post.audio_url ? "voice" : "text",
+                  displayText,
+                  displayAudio ? "voice" : "text",
                   Boolean(post.photo_url)
                 );
                 return (
@@ -186,9 +195,9 @@ export function SavedClient({
                       </div>
                     </Link>
 
-                    {post.audio_url ? (
+                    {displayAudio ? (
                       <AudioPlayer
-                        src={post.audio_url}
+                        src={displayAudio}
                         variant="iconOnly"
                         tone="soft"
                         label={name}

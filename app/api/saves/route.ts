@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { getJoinedCircle, isPostReleased } from "@/lib/circles-server";
+import {
+  isAllowedPipelineLanguage,
+  mapStyleToMayuraMode,
+  pickDefaultSpeaker,
+} from "@/lib/sarvam";
 import { createSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Post } from "@/lib/types";
@@ -65,17 +70,94 @@ export async function GET() {
 
   const senderIds = Array.from(new Set(accessiblePosts.map((p) => p.sender_id)));
   const circleIds = Array.from(new Set(accessiblePosts.map((p) => p.circle_id)));
+  const accessiblePostIds = accessiblePosts.map((p) => p.id);
+  const viewerLanguage = auth.profile.language || "en-IN";
+  const viewerStyle = mapStyleToMayuraMode(auth.profile.style || "warm");
 
-  const [{ data: senders }, { data: circles }, signedMap] = await Promise.all([
-    admin.from("users").select("id, name, username").in("id", senderIds),
-    admin.from("circles").select("id, name, type").in("id", circleIds),
-    createSignedMediaUrls(
-      accessiblePosts.flatMap((p) => [p.audio_path, p.photo_path])
-    ),
-  ]);
+  const [{ data: senders }, { data: circles }, { data: translationRows }] =
+    await Promise.all([
+      admin
+        .from("users")
+        .select("id, name, username, gender, voice_id")
+        .in("id", senderIds),
+      admin.from("circles").select("id, name, type").in("id", circleIds),
+      admin
+        .from("translations")
+        .select("post_id, language, style, speech_pace, text, audio_path")
+        .in("post_id", accessiblePostIds)
+        .eq("language", viewerLanguage),
+    ]);
 
   const senderMap = new Map((senders ?? []).map((s) => [s.id as string, s]));
   const circleMap = new Map((circles ?? []).map((c) => [c.id as string, c]));
+  const postById = new Map(accessiblePosts.map((p) => [p.id, p]));
+
+  const bestTranslationByPost = new Map<
+    string,
+    {
+      language: string;
+      style: string;
+      speech_pace: number;
+      text: string;
+      audio_path: string | null;
+    }
+  >();
+
+  for (const row of translationRows ?? []) {
+    const pid = row.post_id as string;
+    const text = (row.text as string | null) ?? "";
+    const audioPath = (row.audio_path as string | null) ?? null;
+    if (!text.trim()) continue;
+    const postObj = postById.get(pid);
+    if (!postObj) continue;
+
+    if (audioPath && postObj.kind === "voice" && isAllowedPipelineLanguage(viewerLanguage)) {
+      const sender = senderMap.get(postObj.sender_id);
+      const expectedSpeaker = pickDefaultSpeaker(
+        viewerLanguage,
+        (sender?.voice_id as string | null) ?? undefined,
+        (sender?.gender as string | null) ?? null
+      );
+      const speakerTag = `_${expectedSpeaker.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+      if (!audioPath.includes(speakerTag)) {
+        continue;
+      }
+    }
+
+    const candidate = {
+      language: (row.language as string) || viewerLanguage,
+      style: (row.style as string) || viewerStyle,
+      speech_pace: Number(row.speech_pace ?? 1.0),
+      text,
+      audio_path: audioPath,
+    };
+    const existing = bestTranslationByPost.get(pid);
+    if (!existing) {
+      bestTranslationByPost.set(pid, candidate);
+      continue;
+    }
+    const existingHasAudio = Boolean(existing.audio_path);
+    const candidateHasAudio = Boolean(candidate.audio_path);
+    const existingStyleMatch = existing.style === viewerStyle;
+    const candidateStyleMatch = candidate.style === viewerStyle;
+    const existingIsNormal = existing.speech_pace === 1.0;
+    const candidateIsNormal = candidate.speech_pace === 1.0;
+    if (
+      (!existingHasAudio && candidateHasAudio) ||
+      (existingHasAudio === candidateHasAudio && !existingStyleMatch && candidateStyleMatch) ||
+      (existingHasAudio === candidateHasAudio &&
+        existingStyleMatch === candidateStyleMatch &&
+        !existingIsNormal &&
+        candidateIsNormal)
+    ) {
+      bestTranslationByPost.set(pid, candidate);
+    }
+  }
+
+  const signedMap = await createSignedMediaUrls([
+    ...accessiblePosts.flatMap((p) => [p.audio_path, p.photo_path]),
+    ...Array.from(bestTranslationByPost.values()).map((tr) => tr.audio_path),
+  ]);
 
   const ordered = postIds
     .map((id) => accessiblePosts.find((p) => p.id === id))
@@ -83,6 +165,10 @@ export async function GET() {
     .map((post) => {
       const sender = senderMap.get(post.sender_id);
       const circle = circleMap.get(post.circle_id);
+      const cachedTr = bestTranslationByPost.get(post.id) ?? null;
+      const trAudioUrl = cachedTr?.audio_path
+        ? signedMap.get(cachedTr.audio_path) ?? null
+        : null;
       return {
         ...post,
         is_mine: post.sender_id === auth.profile.id,
@@ -105,6 +191,15 @@ export async function GET() {
         reply_preview: null,
         audio_url: post.audio_path ? signedMap.get(post.audio_path) ?? null : null,
         photo_url: post.photo_path ? signedMap.get(post.photo_path) ?? null : null,
+        translation: cachedTr
+          ? {
+              text: cachedTr.text,
+              audio_url: trAudioUrl,
+              language: cachedTr.language,
+              speech_pace: cachedTr.speech_pace,
+              cached: true,
+            }
+          : null,
       };
     });
 
