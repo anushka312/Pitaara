@@ -757,7 +757,7 @@ function countTranslatedEntries(
 
 function maskPlaceholders(text: string): { masked: string; tokens: string[] } {
   const tokens: string[] = [];
-  const masked = text.replace(/\{[a-zA-Z0-9_]+\}/g, (match) => {
+  const masked = text.replace(/\{[a-zA-Z0-9_]+\}|\bPitaara\b/g, (match) => {
     const idx = tokens.push(match) - 1;
     return `[[${idx}]]`;
   });
@@ -806,10 +806,17 @@ async function translateBatchWithMayura(
   targetLanguage: SarvamTtsLanguage
 ): Promise<Record<string, string>> {
   const entries: Record<string, string> = {};
-  const maskedBatch = batch.map(([key, orig]) => {
+  const toTranslate: Array<{ key: string; orig: string; masked: string; tokens: string[] }> = [];
+  for (const [key, orig] of batch) {
     const { masked, tokens } = maskPlaceholders(orig);
-    return { key, orig, masked, tokens };
-  });
+    if (/^\[\[\d+\]\]$/.test(masked.trim())) {
+      entries[key] = orig;
+    } else {
+      toTranslate.push({ key, orig, masked, tokens });
+    }
+  }
+  if (toTranslate.length === 0) return entries;
+  const maskedBatch = toTranslate;
 
   const joined = maskedBatch.map((item) => item.masked).join("\n");
   const translated = await translateWithMayura({

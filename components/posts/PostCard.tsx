@@ -230,22 +230,24 @@ export function PostCard({
             onChange={(e) => setDraftText(e.target.value)}
             className="pitaara-textarea p-3"
           />
-          <div className="flex gap-2">
-            {(["now", "recap"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setDraftDelivery(option)}
-                className={`cursor-pointer rounded-[10px] px-3 py-1.5 text-[12px] font-semibold ${
-                  draftDelivery === option
-                    ? "bg-[#351503] text-white"
-                    : "bg-[#FBE3D6] text-[#1F1A1D]"
-                }`}
-              >
-                {option === "now" ? "Send now" : "Weekly box"}
-              </button>
-            ))}
-          </div>
+          {post.circle?.type !== "direct" ? (
+            <div className="flex gap-2">
+              {(["now", "recap"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setDraftDelivery(option)}
+                  className={`cursor-pointer rounded-[10px] px-3 py-1.5 text-[12px] font-semibold ${
+                    draftDelivery === option
+                      ? "bg-[#351503] text-white"
+                      : "bg-[#FBE3D6] text-[#1F1A1D]"
+                  }`}
+                >
+                  {option === "now" ? "Send now" : "Weekly box"}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="flex gap-2">
             <BigButton fullWidth={false} disabled={savingEdit} onClick={handleSaveEdit}>
               {savingEdit ? "Saving…" : "Save edit"}

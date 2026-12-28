@@ -329,6 +329,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (delivery === "recap" && joined.circle.type === "direct") {
+    return NextResponse.json(
+      { error: "Pitaara weekly boxes are only available for groups, not direct chats." },
+      { status: 400 }
+    );
+  }
+
   if (originalText && originalText.length > MAX_REWRITE_INPUT_CHARS) {
     return NextResponse.json(
       { error: `Message is too long (max ${MAX_REWRITE_INPUT_CHARS} characters).` },

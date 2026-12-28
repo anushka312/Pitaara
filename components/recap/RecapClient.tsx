@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon, ChevronRightIcon, PhoneIcon } from "@/components/Icons";
@@ -38,6 +38,7 @@ interface RecapPost {
   created_at: string;
   saved_by_me?: boolean;
   circle: { id: string; name: string | null; type: string } | null;
+  translation?: TranslationData | null;
 }
 
 interface RecapGroup {
@@ -63,9 +64,30 @@ interface TranslationData {
   audio_url: string | null;
   cached?: boolean;
   language?: string;
+  speech_pace?: number;
+  translation_unavailable?: boolean;
 }
 
 type ViewStage = "box" | "opening" | "inside" | "moment" | "end";
+
+function collectTranslationsFromGroups(
+  groupList: RecapGroup[]
+): Record<string, TranslationData> {
+  const map: Record<string, TranslationData> = {};
+  for (const group of groupList) {
+    for (const post of group.posts) {
+      if (post.translation && post.translation.text) {
+        map[post.id] = post.translation;
+        const paceKey =
+          post.translation.speech_pace && post.translation.speech_pace !== 1
+            ? `${post.id}:pace:${post.translation.speech_pace}`
+            : `${post.id}:pace:normal`;
+        map[paceKey] = post.translation;
+      }
+    }
+  }
+  return map;
+}
 
 /**
  * Exact Box, Opening, Inside, Moment, and End screens from pitaara-ui_(1).html.
@@ -75,7 +97,7 @@ export function RecapClient({
 }: {
   initialCircleId?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { openProfile } = useProfileSheet();
   const [selectedCircleId, setSelectedCircleId] = useState(initialCircleId ?? "");
   const [circles, setCircles] = useState<CircleSummary[]>([]);
@@ -91,6 +113,7 @@ export function RecapClient({
   const [translations, setTranslations] = useState<Record<string, TranslationData>>({});
   const [showOriginalByPost, setShowOriginalByPost] = useState<Record<string, boolean>>({});
   const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const autoAttemptedRef = useRef<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedOverrides, setSavedOverrides] = useState<Record<string, boolean>>({});
 
@@ -117,8 +140,13 @@ export function RecapClient({
           setError(data.error ?? t.errorGeneric);
           return;
         }
+        const nextGroups = data.groups ?? [];
         setCircles(data.circles ?? []);
-        setGroups(data.groups ?? []);
+        setGroups(nextGroups);
+        setTranslations((prev) => ({
+          ...collectTranslationsFromGroups(nextGroups),
+          ...prev,
+        }));
       } catch {
         setError(t.errorGeneric);
       } finally {
@@ -143,8 +171,13 @@ export function RecapClient({
           setError(data.error ?? t.errorGeneric);
           return;
         }
+        const nextGroups = data.groups ?? [];
         setCircles(data.circles ?? []);
-        setGroups(data.groups ?? []);
+        setGroups(nextGroups);
+        setTranslations((prev) => ({
+          ...collectTranslationsFromGroups(nextGroups),
+          ...prev,
+        }));
       })
       .catch(() => {
         if (!cancelled) setError(t.errorGeneric);
@@ -214,42 +247,87 @@ export function RecapClient({
     }
   }
 
-  async function handleEnsureTranslated(post: RecapPost, speechPace?: number) {
-    const cacheKey = speechPace
-      ? `${post.id}:pace:${speechPace}`
-      : `${post.id}:pace:normal`;
-    if (translations[cacheKey]) {
-      setTranslations((prev) => ({ ...prev, [post.id]: prev[cacheKey] }));
-      setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
-      return;
-    }
-    setTranslatingId(post.id);
-    setError(null);
-    try {
-      const qs = speechPace ? `?speech_pace=${encodeURIComponent(String(speechPace))}` : "";
-      const res = await fetch(`/api/posts/${post.id}/translation${qs}`);
-      const data = (await res.json()) as {
-        translation?: TranslationData;
-        cached?: boolean;
-        error?: string;
-      };
-      if (!res.ok || !data.translation) {
-        setError(data.error ?? t.errorGeneric);
+  const handleEnsureTranslated = useCallback(
+    async (post: RecapPost, speechPace?: number) => {
+      const cacheKey = speechPace
+        ? `${post.id}:pace:${speechPace}`
+        : `${post.id}:pace:normal`;
+      if (translations[cacheKey]) {
+        setTranslations((prev) => ({ ...prev, [post.id]: prev[cacheKey] }));
+        setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
         return;
       }
-      const entry = { ...data.translation, cached: Boolean(data.cached) };
-      setTranslations((prev) => ({
-        ...prev,
-        [cacheKey]: entry,
-        [post.id]: entry,
-      }));
-      setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
-    } catch {
-      setError(t.errorGeneric);
-    } finally {
-      setTranslatingId(null);
+      setTranslatingId(post.id);
+      setError(null);
+      try {
+        const qs = speechPace ? `?speech_pace=${encodeURIComponent(String(speechPace))}` : "";
+        const res = await fetch(`/api/posts/${post.id}/translation${qs}`);
+        const data = (await res.json()) as {
+          translation?: TranslationData;
+          cached?: boolean;
+          translation_unavailable?: boolean;
+          warning?: string | null;
+          error?: string;
+        };
+        if (!res.ok || !data.translation) {
+          setError(data.error ?? t.errorGeneric);
+          return;
+        }
+        if (data.translation_unavailable || data.warning) {
+          setError(data.warning || "translation unavailable");
+        }
+        const entry = {
+          ...data.translation,
+          cached: Boolean(data.cached),
+          translation_unavailable: Boolean(
+            data.translation_unavailable ?? data.translation.translation_unavailable
+          ),
+        };
+        setTranslations((prev) => ({
+          ...prev,
+          [cacheKey]: entry,
+          [post.id]: entry,
+        }));
+        setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
+      } catch {
+        setError(t.errorGeneric);
+      } finally {
+        setTranslatingId(null);
+      }
+    },
+    [t.errorGeneric, translations]
+  );
+
+  // Automatically run the voice translation pipeline when opening a Pitaara voice moment
+  // that doesn't already have a cached translation for the user's preferred language.
+  useEffect(() => {
+    if (stage !== "moment") return;
+    const activeGroup = groups[groupIndex];
+    const activePost = activeGroup?.posts[postIndex] ?? activeGroup?.posts[0];
+    if (!activePost || activePost.kind !== "voice") return;
+    if (translations[activePost.id]?.audio_url) return;
+    if (autoAttemptedRef.current.has(activePost.id)) return;
+    if (showOriginalByPost[activePost.id]) return;
+    if (
+      activePost.original_language &&
+      activePost.original_language.toLowerCase() === lang.toLowerCase()
+    ) {
+      return;
     }
-  }
+    autoAttemptedRef.current.add(activePost.id);
+    queueMicrotask(() => {
+      void handleEnsureTranslated(activePost);
+    });
+  }, [
+    groupIndex,
+    groups,
+    handleEnsureTranslated,
+    lang,
+    postIndex,
+    showOriginalByPost,
+    stage,
+    translations,
+  ]);
 
   async function handleToggleSave(post: RecapPost) {
     const currentlySaved =
@@ -302,7 +380,7 @@ export function RecapClient({
               </h1>
               <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
                 {groupLabel} · {totalOpenedMoments}{" "}
-                {totalOpenedMoments === 1 ? "parchi" : "parchis"}
+                {totalOpenedMoments === 1 ? t.noteCountSingular : t.noteCountPlural}
               </p>
             </div>
 
@@ -459,17 +537,24 @@ export function RecapClient({
                   {group.sender.name}
                 </button>
                 <div className="truncate text-[13px] text-[#554D52]">
-                  {firstPost?.original_text || "Voice moment"}
+                  {(firstPost && translations[firstPost.id]?.text) ||
+                    firstPost?.original_text ||
+                    "Voice moment"}
                 </div>
               </div>
-              {firstPost?.audio_url ? (
-                <AudioPlayer
-                  src={firstPost.audio_url}
-                  variant="iconOnly"
-                  tone="soft"
-                  label={group.sender.name}
-                />
-              ) : null}
+              {(() => {
+                const insideAudioUrl = firstPost
+                  ? translations[firstPost.id]?.audio_url || firstPost.audio_url
+                  : null;
+                return insideAudioUrl ? (
+                  <AudioPlayer
+                    src={insideAudioUrl}
+                    variant="iconOnly"
+                    tone="soft"
+                    label={group.sender.name}
+                  />
+                ) : null;
+              })()}
             </div>
           </div>
         </main>
@@ -659,7 +744,7 @@ export function RecapClient({
     <div className="flex min-h-[calc(100dvh-6rem)] flex-col">
       <header className="flex h-[72px] flex-none items-center gap-3">
         <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
-          Pitaara
+          {t.pitaaraTitle}
         </h1>
         {circles.length > 0 ? (
           <select

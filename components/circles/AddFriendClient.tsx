@@ -231,7 +231,7 @@ export function AddFriendClient({
               No family needed
             </h1>
             <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
-              Two people can chat, reply and share a weekly box.
+              Two people can chat and reply directly.
             </p>
           </div>
         </div>
