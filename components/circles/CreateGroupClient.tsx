@@ -39,6 +39,10 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
   const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
   const [showAddMember, setShowAddMember] = useState(false);
   const [extraUsername, setExtraUsername] = useState("");
+  const [searchResults, setSearchResults] = useState<
+    Array<{ id: string; username: string; name: string; photo_url: string | null }>
+  >([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +70,42 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       cancelled = true;
     };
   }, [myUserId]);
+
+  const cleanedExtra = extraUsername.trim().toLowerCase().replace(/^@/, "");
+
+  useEffect(() => {
+    if (!showAddMember || cleanedExtra.length < 2) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchingUsers(true);
+      try {
+        const res = await fetch(
+          `/api/users/search?q=${encodeURIComponent(cleanedExtra)}`
+        );
+        const data = (await res.json()) as {
+          users?: Array<{
+            id: string;
+            username: string;
+            name: string;
+            photo_url: string | null;
+          }>;
+        };
+        if (!cancelled && res.ok) {
+          setSearchResults(data.users ?? []);
+        }
+      } catch {
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearchingUsers(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [cleanedExtra, showAddMember]);
 
   function toggleUsername(username: string) {
     setSelectedUsernames((prev) =>
@@ -209,21 +249,61 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
         />
 
         {showAddMember ? (
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={extraUsername}
-              onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
-              placeholder="username"
-              className="pitaara-input h-[46px] flex-1 px-3.5"
-            />
-            <button
-              type="button"
-              onClick={handleAddExtraUsername}
-              className="pitaara-btn-primary h-[46px] cursor-pointer rounded-[12px] px-4 text-[14px] font-bold text-white"
-            >
-              Add
-            </button>
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={extraUsername}
+                onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
+                placeholder="Search name or username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                className="pitaara-input h-[46px] flex-1 px-3.5"
+              />
+              <button
+                type="button"
+                onClick={handleAddExtraUsername}
+                className="pitaara-btn-primary h-[46px] cursor-pointer rounded-[12px] px-4 text-[14px] font-bold text-white"
+              >
+                Add
+              </button>
+            </div>
+            {cleanedExtra.length >= 2 && searchingUsers ? (
+              <div className="pitaara-card px-3.5 py-2.5 text-[12px] text-[#554D52]">
+                Searching…
+              </div>
+            ) : cleanedExtra.length >= 2 && searchResults.length > 0 ? (
+              <div className="pitaara-card overflow-hidden">
+                {searchResults.map((person, idx) => (
+                  <button
+                    key={person.id}
+                    type="button"
+                    onClick={() => {
+                      if (!selectedUsernames.includes(person.username)) {
+                        setSelectedUsernames((prev) => [...prev, person.username]);
+                      }
+                      setExtraUsername("");
+                      setSearchResults([]);
+                      setShowAddMember(false);
+                    }}
+                    className={`flex min-h-[56px] w-full cursor-pointer items-center gap-3 border-0 bg-white px-3.5 text-left ${
+                      idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                    }`}
+                  >
+                    <AvatarCircle name={person.name} photoUrl={person.photo_url} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] font-semibold text-[#1F1A1D]">
+                        {person.name}
+                      </div>
+                      <div className="truncate text-[12px] text-[#554D52]">
+                        @{person.username}
+                      </div>
+                    </div>
+                    <span className="text-[12px] font-bold text-[#B8430A]">+ Add</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

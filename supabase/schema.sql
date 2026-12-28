@@ -290,8 +290,27 @@ create policy "Users manage own saves"
   using (user_id = public.current_app_user_id())
   with check (user_id = public.current_app_user_id());
 
+-- Enforce case-insensitive uniqueness on usernames (prevents "Priya" vs "priya")
+create unique index if not exists idx_users_username_lower
+  on public.users (lower(username));
+
 -- Private storage bucket for voice clips, photos, profile photos, and translated audio.
 -- Always keep public = false; files are served via short-lived signed URLs from server routes.
 insert into storage.buckets (id, name, public)
 values ('pitaara-media', 'pitaara-media', false)
 on conflict (id) do update set public = false;
+
+-- Required grants for authenticated users and server-side service_role routes
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select, insert, update, delete on table
+  public.users,
+  public.circles,
+  public.circle_members,
+  public.posts,
+  public.translations,
+  public.saves
+to authenticated, service_role;
+
+grant execute on function public.current_app_user_id() to authenticated, service_role;
+grant execute on function public.is_circle_member(uuid) to authenticated, service_role;

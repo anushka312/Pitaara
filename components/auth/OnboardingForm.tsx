@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
@@ -36,6 +36,71 @@ export function OnboardingForm({
   const [error, setError] = useState<string | null>(null);
 
   const [warning, setWarning] = useState<string | null>(null);
+  const [usernameCheck, setUsernameCheck] = useState<{
+    username: string;
+    status: "checking" | "available" | "taken" | "invalid";
+    message?: string;
+  } | null>(null);
+
+  const normalizedUsername = username.trim().toLowerCase().replace(/^@/, "");
+
+  useEffect(() => {
+    if (!normalizedUsername || normalizedUsername.length < 3) {
+      return;
+    }
+    if (!/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setUsernameCheck({ username: normalizedUsername, status: "checking" });
+      try {
+        const res = await fetch(
+          `/api/users/check-username?username=${encodeURIComponent(normalizedUsername)}`
+        );
+        const data = (await res.json()) as {
+          available?: boolean;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setUsernameCheck(null);
+          return;
+        }
+        if (data.available) {
+          setUsernameCheck({
+            username: normalizedUsername,
+            status: "available",
+            message: `@${normalizedUsername} is available`,
+          });
+        } else {
+          setUsernameCheck({
+            username: normalizedUsername,
+            status: "taken",
+            message: data.error ?? `@${normalizedUsername} is already taken`,
+          });
+        }
+      } catch {
+        if (!cancelled) setUsernameCheck(null);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [normalizedUsername]);
+
+  const activeUsernameCheck =
+    usernameCheck && usernameCheck.username === normalizedUsername
+      ? usernameCheck
+      : normalizedUsername.length > 0 && !/^[a-z0-9_]{3,30}$/.test(normalizedUsername)
+      ? {
+          username: normalizedUsername,
+          status: "invalid" as const,
+          message: "Use 3–30 lowercase letters, numbers, or underscores.",
+        }
+      : null;
 
   function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
@@ -163,10 +228,27 @@ export function OnboardingForm({
             maxLength={30}
             pattern="[a-z0-9_]{3,30}"
             value={username}
-            onChange={(e) => setUsername(e.target.value.toLowerCase())}
+            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/^@/, ""))}
             placeholder="anushka"
+            autoCapitalize="none"
+            autoCorrect="off"
             className="pitaara-input h-[50px] px-[14px]"
           />
+          {activeUsernameCheck ? (
+            <span
+              className={`text-[12px] font-medium ${
+                activeUsernameCheck.status === "available"
+                  ? "text-[#2F6B1F]"
+                  : activeUsernameCheck.status === "checking"
+                  ? "text-[#554D52]"
+                  : "text-[#8C1C30]"
+              }`}
+            >
+              {activeUsernameCheck.status === "checking"
+                ? "Checking availability…"
+                : activeUsernameCheck.message}
+            </span>
+          ) : null}
         </label>
 
         <div className="grid grid-cols-2 gap-[10px]">
@@ -228,7 +310,16 @@ export function OnboardingForm({
       </main>
 
       <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-        <BigButton type="submit" disabled={saving} variant="primary">
+        <BigButton
+          type="submit"
+          disabled={
+            saving ||
+            activeUsernameCheck?.status === "taken" ||
+            activeUsernameCheck?.status === "invalid" ||
+            activeUsernameCheck?.status === "checking"
+          }
+          variant="primary"
+        >
           {saving ? t.saving : warning ? "Retry photo upload" : "Continue"}
         </BigButton>
         {warning ? (

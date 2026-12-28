@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/server";
 import { SUPPORTED_TTS_LANGUAGES } from "@/lib/sarvam";
 import { createSignedMediaUrl, uploadPrivateFile } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   MAX_PHOTO_BYTES,
   USERNAME_PATTERN,
@@ -129,7 +130,10 @@ export async function PATCH(request: Request) {
   const updates: Record<string, unknown> = {};
 
   if ("username" in body) {
-    const raw = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const raw =
+      typeof body.username === "string"
+        ? body.username.trim().toLowerCase().replace(/^@/, "")
+        : "";
     if (!USERNAME_PATTERN.test(raw)) {
       return NextResponse.json(
         {
@@ -139,6 +143,26 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
+
+    try {
+      const admin = createAdminClient();
+      const { data: taken } = await admin
+        .from("users")
+        .select("id, auth_id")
+        .ilike("username", raw.replace(/[\\%_]/g, "\\$&"))
+        .limit(1)
+        .maybeSingle();
+
+      if (taken && taken.auth_id !== auth.user.id) {
+        return NextResponse.json(
+          { error: `Username "@${raw}" is already taken. Please try another one.` },
+          { status: 409 }
+        );
+      }
+    } catch {
+      // Fall back to Postgres unique constraint (code 23505) if admin client isn't configured.
+    }
+
     updates.username = raw;
   }
 

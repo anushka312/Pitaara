@@ -41,7 +41,9 @@ export async function POST(request: Request) {
     );
   }
   const inviteUsername =
-    typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    typeof body.username === "string"
+      ? body.username.trim().toLowerCase().replace(/^@/, "")
+      : "";
 
   // Case 3: Existing member/creator invites another user by username into a family/friends circle
   if (circleId && inviteUsername) {
@@ -87,7 +89,8 @@ export async function POST(request: Request) {
     const { data: targetUser } = await admin
       .from("users")
       .select("id, username, name")
-      .eq("username", inviteUsername)
+      .ilike("username", inviteUsername.replace(/[\\%_]/g, "\\$&"))
+      .limit(1)
       .maybeSingle();
 
     if (!targetUser) {
