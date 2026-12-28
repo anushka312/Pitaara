@@ -3,14 +3,17 @@
 import { avatarColorClass } from "@/lib/format";
 
 /**
- * Displays the real Pitaara logo asset from public/logo.png inside a calm
- * rounded cream frame — never redraws the logo.
+ * Displays the real Pitaara logo asset from public/logo.png — never redraws the logo.
  */
 export function PitaaraLogoMark({
   size = "md",
+  framed = false,
+  wiggle = false,
   className = "",
 }: {
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "login" | "md" | "box" | "opening" | "lg" | "welcome";
+  framed?: boolean;
+  wiggle?: boolean;
   className?: string;
 }) {
   const sizeClass =
@@ -18,19 +21,31 @@ export function PitaaraLogoMark({
       ? "h-10 w-10 rounded-[12px]"
       : size === "sm"
       ? "h-16 w-16 rounded-[18px]"
+      : size === "login"
+      ? "h-[154px] w-[150px] rounded-[28px]"
+      : size === "box"
+      ? "h-[234px] w-[230px] rounded-[28px]"
+      : size === "opening"
+      ? "h-[275px] w-[270px] rounded-[28px]"
+      : size === "welcome"
+      ? "h-[306px] w-[300px] rounded-[28px]"
       : size === "lg"
-      ? "h-56 w-56 rounded-[28px]"
-      : "h-44 w-44 rounded-[24px]";
+      ? "h-[275px] w-[270px] rounded-[28px]"
+      : "h-[234px] w-[230px] rounded-[28px]";
+
+  const frameClass = framed ? "pitaara-logo-frame" : "pitaara-logo-box";
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-cream ${sizeClass} ${className}`}
+      className={`inline-flex flex-none items-center justify-center overflow-hidden ${frameClass} ${sizeClass} ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/logo.png"
-        alt="Pitaara — Good things spill out."
-        className="h-full w-full object-contain p-1"
+        alt="Pitaara. Good things spill out."
+        className={`h-full w-full object-contain ${framed ? "p-[6px]" : ""} ${
+          wiggle ? "animate-pitaara-wiggle" : ""
+        }`}
       />
     </div>
   );
@@ -41,28 +56,37 @@ export function PitaaraLogoMark({
  */
 export function PitaaraLogo({
   size = "md",
+  framed = false,
+  wiggle = false,
   className = "",
 }: {
   color?: string;
   micColor?: string;
   size?: "sm" | "md" | "lg";
+  framed?: boolean;
+  wiggle?: boolean;
   className?: string;
 }) {
   if (size === "sm") {
     return (
       <span className={`inline-flex items-center gap-2 ${className}`}>
         <PitaaraLogoMark size="xs" />
-        <span className="font-title text-lg font-bold tracking-[-0.02em] text-ink">
-          Pitaara
-        </span>
+        <span className="d text-lg font-extrabold text-[#1F1A1D]">Pitaara</span>
       </span>
     );
   }
-  return <PitaaraLogoMark size={size === "lg" ? "lg" : "md"} className={className} />;
+  return (
+    <PitaaraLogoMark
+      size={size === "lg" ? "welcome" : "box"}
+      framed={framed}
+      wiggle={wiggle}
+      className={className}
+    />
+  );
 }
 
 /**
- * Flat solid-colour avatar circle or signed photo.
+ * Exact solid-colour avatar circle or photo from pitaara-ui_(1).html.
  */
 export function AvatarCircle({
   name,
@@ -72,7 +96,7 @@ export function AvatarCircle({
 }: {
   name: string;
   photoUrl?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
   const initial = (name?.trim()?.[0] || "?").toUpperCase();
@@ -80,8 +104,10 @@ export function AvatarCircle({
     size === "sm"
       ? "h-9 w-9 text-xs"
       : size === "lg"
-      ? "h-14 w-14 text-lg"
-      : "h-11 w-11 text-sm";
+      ? "h-[88px] w-[88px] text-[28px]"
+      : size === "xl"
+      ? "h-[96px] w-[96px] text-[34px]"
+      : "h-[44px] w-[44px] text-[15px]";
 
   if (photoUrl) {
     return (
@@ -89,18 +115,19 @@ export function AvatarCircle({
       <img
         src={photoUrl}
         alt={name}
-        className={`${sizeClass} shrink-0 rounded-full object-cover ${className}`}
+        className={`${sizeClass} flex-none rounded-full object-cover ${className}`}
       />
     );
   }
 
   return (
     <span
-      className={`${sizeClass} ${avatarColorClass(name || "p")} inline-flex shrink-0 items-center justify-center rounded-full font-title font-bold ${className}`}
+      className={`${sizeClass} ${avatarColorClass(
+        name || "p"
+      )} inline-flex flex-none items-center justify-center rounded-full font-bold ${className}`}
       aria-hidden="true"
     >
       {initial}
     </span>
   );
 }
-

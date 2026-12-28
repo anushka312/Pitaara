@@ -5,20 +5,16 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { LogoutButton } from "@/components/auth/LogoutButton";
-import {
-  BookmarkIcon,
-  CameraIcon,
-  ChevronRightIcon,
-  PlayIcon,
-} from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import type { UserProfile } from "@/lib/types";
 
 const LANGUAGE_OPTIONS = [
-  { code: "en-IN", label: "English (India)" },
-  { code: "hi-IN", label: "Hindi · हिंदी" },
+  { code: "en-IN", label: "English" },
+  { code: "hi-IN", label: "हिन्दी (Hindi)" },
   { code: "bn-IN", label: "Bengali · বাংলা" },
   { code: "gu-IN", label: "Gujarati · ગુજરાતી" },
   { code: "kn-IN", label: "Kannada · ಕನ್ನಡ" },
@@ -30,6 +26,13 @@ const LANGUAGE_OPTIONS = [
   { code: "te-IN", label: "Telugu · తెలుగు" },
 ];
 
+/**
+ * Exact Settings screen from pitaara-ui_(1).html:
+ * - Profile row ("Edit name, photo and phone ›") opening real inline PATCH /api/me form
+ * - Language SegmentedToggle (#FBE3D6 / #351503)
+ * - Grouped card: Saved moments ›, App states ›, Log out ›
+ * Only exposes real /api/me-backed fields (no unbacked toggles).
+ */
 export function SettingsClient({
   email,
   initialProfile,
@@ -42,6 +45,7 @@ export function SettingsClient({
   const router = useRouter();
   const { t, lang, setLang } = useI18n();
 
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(initialProfile.name);
   const [phone, setPhone] = useState(initialProfile.phone ?? "");
   const [gender, setGender] = useState(initialProfile.gender ?? "");
@@ -91,6 +95,7 @@ export function SettingsClient({
       setPhotoFile(null);
       if (data.profile?.photo_url) setPhotoPreview(data.profile.photo_url);
       setLang(language);
+      setEditing(false);
       setSuccess(data.warning ?? t.profileSaved);
       router.refresh();
     } catch {
@@ -100,165 +105,170 @@ export function SettingsClient({
     }
   }
 
+  const quickLang: "en" | "hi" = lang === "hi" ? "hi" : "en";
+
   return (
-    <div className="space-y-5 animate-pitaara-slide-in">
-      <header className="pt-1">
-        <h1 className="font-title text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
-          {t.settingsTitle}
+    <div className="flex flex-col gap-[14px]">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
+          Settings
         </h1>
       </header>
-
-      <div className="pitaara-card flex items-center justify-between gap-3 px-4 py-3">
-        <span className="text-sm font-bold text-ink">{t.appLanguage}</span>
-        <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-surface-muted p-1">
-          <button
-            type="button"
-            onClick={() => setLang("en")}
-            className={`cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              lang === "en" ? "bg-surface text-ink" : "text-muted"
-            }`}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang("hi")}
-            className={`cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              lang === "hi" ? "bg-surface text-ink" : "text-muted"
-            }`}
-          >
-            हिंदी
-          </button>
-        </div>
-      </div>
 
       {error ? <Message tone="error">{error}</Message> : null}
       {success ? <Message tone="success">{success}</Message> : null}
 
-      <form onSubmit={handleSave} className="space-y-4">
-        <section className="pitaara-card space-y-4 p-5">
-          <div className="flex items-center gap-4 border-b border-line pb-4">
-            <label className="relative cursor-pointer">
-              <AvatarCircle name={name} photoUrl={photoPreview} size="lg" />
-              <span className="absolute -right-0.5 -bottom-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface bg-plum text-white">
-                <CameraIcon className="h-3 w-3" />
-              </span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={handlePhotoPick}
-                className="sr-only"
-              />
-            </label>
-            <div className="min-w-0">
-              <p className="truncate font-title text-lg font-bold leading-tight text-ink">
-                {name}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-muted">
+      {/* Profile card row */}
+      <div className="pitaara-card overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setEditing((v) => !v)}
+          className="flex min-h-[68px] w-full cursor-pointer items-center gap-3 border-0 bg-white px-[14px] text-left"
+        >
+          <AvatarCircle name={name} photoUrl={photoPreview} />
+          <div className="min-w-0 flex-1 leading-[1.45]">
+            <div className="truncate font-semibold text-[#1F1A1D]">{name}</div>
+            <div className="truncate text-[13px] text-[#554D52]">
+              Edit name, photo and phone
+            </div>
+          </div>
+          <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+            {editing ? "▾" : "›"}
+          </span>
+        </button>
+
+        {editing ? (
+          <form
+            onSubmit={handleSave}
+            className="flex flex-col gap-3 border-t border-[#F1E6D6] p-[14px]"
+          >
+            <div className="flex items-center gap-3">
+              <label className="cursor-pointer rounded-[10px] border border-[#F1E6D6] bg-[#FFEBD9] px-3 py-2 text-[13px] font-semibold text-[#B8430A]">
+                Change photo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handlePhotoPick}
+                  className="sr-only"
+                />
+              </label>
+              <span className="truncate text-[12px] text-[#554D52]">
                 @{initialProfile.username}
                 {email ? ` · ${email}` : ""}
-              </p>
+              </span>
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="set-name" className="block text-[13px] font-bold text-ink">
-              {t.name}
-            </label>
-            <input
-              id="set-name"
-              type="text"
-              required
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="pitaara-input h-12 w-full px-4 text-[15px]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="set-phone" className="block text-[13px] font-bold text-ink">
-                {t.phone}
-              </label>
+            <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+              Name
               <input
-                id="set-phone"
-                type="tel"
-                maxLength={25}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91..."
-                className="pitaara-input h-11 w-full px-3.5 text-sm"
+                type="text"
+                required
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="pitaara-input h-[50px] px-[14px]"
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="set-gender" className="block text-[13px] font-bold text-ink">
-                {t.gender}
-              </label>
-              <select
-                id="set-gender"
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="pitaara-input h-11 w-full px-3 text-sm"
-              >
-                <option value="">Optional</option>
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="set-language" className="block text-[13px] font-bold text-ink">
-              {t.preferredLanguage}
             </label>
-            <select
-              id="set-language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className="pitaara-input h-12 w-full px-4 text-[15px]"
-            >
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <option key={opt.code} value={opt.code}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </section>
 
-        <BigButton type="submit" disabled={saving} variant="primary">
-          {saving ? t.saving : t.saveAndContinue}
-        </BigButton>
-      </form>
+            <div className="grid grid-cols-2 gap-[10px]">
+              <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+                Phone
+                <input
+                  type="tel"
+                  maxLength={25}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91…"
+                  className="pitaara-input h-[50px] px-[14px]"
+                />
+              </label>
 
-      <div className="pitaara-card divide-y divide-line overflow-hidden">
-        <Link
-          href="/saved"
-          className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-ink hover:bg-bg"
-        >
-          <span className="flex items-center gap-3">
-            <BookmarkIcon filled className="h-4 w-4 text-marigold" />
-            <span>{t.savedMoments}</span>
-          </span>
-          <ChevronRightIcon className="h-4 w-4 text-subtle" />
-        </Link>
+              <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+                Gender
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="pitaara-input h-[50px] px-3"
+                >
+                  <option value="">Optional</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+            </div>
 
-        <Link
-          href="/?replay=1"
-          className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-ink hover:bg-bg"
-        >
-          <span className="flex items-center gap-3">
-            <PlayIcon className="h-4 w-4 text-plum" />
-            <span>Watch opening animation</span>
-          </span>
-          <ChevronRightIcon className="h-4 w-4 text-subtle" />
-        </Link>
+            <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+              Translation language
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className="pitaara-input h-[50px] px-3"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <BigButton type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
+            </BigButton>
+          </form>
+        ) : null}
       </div>
 
-      <LogoutButton />
+      {/* Language toggle */}
+      <div className="flex flex-col gap-[6px]">
+        <SectionHeader title="Language" />
+        <SegmentedToggle
+          ariaLabel="App language"
+          value={quickLang}
+          onChange={(next) => {
+            setLang(next);
+            setLanguage(next === "hi" ? "hi-IN" : "en-IN");
+          }}
+          options={[
+            { value: "en", label: "English" },
+            { value: "hi", label: "हिन्दी" },
+          ]}
+        />
+      </div>
+
+      {/* Grouped card */}
+      <div className="pitaara-card overflow-hidden">
+        <Link
+          href="/saved"
+          className="flex min-h-[68px] items-center gap-3 px-[14px]"
+        >
+          <div className="flex-1 leading-[1.45]">
+            <div className="font-semibold text-[#1F1A1D]">Saved moments</div>
+            <div className="text-[13px] text-[#554D52]">Everything you kept</div>
+          </div>
+          <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+            ›
+          </span>
+        </Link>
+
+        <Link
+          href="/states"
+          className="flex min-h-[68px] items-center gap-3 border-t border-[#F1E6D6] px-[14px]"
+        >
+          <div className="flex-1 leading-[1.45]">
+            <div className="font-semibold text-[#1F1A1D]">App states</div>
+            <div className="text-[13px] text-[#554D52]">
+              Loading, empty and error messages
+            </div>
+          </div>
+          <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+            ›
+          </span>
+        </Link>
+
+        <LogoutButton asRow />
+      </div>
     </div>
   );
 }

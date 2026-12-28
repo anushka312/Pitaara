@@ -44,21 +44,19 @@ export function sanitizeTelHref(phone: string | null | undefined): string | null
 }
 
 const AVATAR_COLORS = [
-  "bg-[#FE9E91] text-[#231519]",
-  "bg-[#FDB022] text-[#231519]",
-  "bg-[#CFE0A6] text-[#231519]",
-  "bg-[#F7C2D2] text-[#231519]",
-  "bg-[#C9DDF2] text-[#231519]",
-  "bg-[#FEFACA] text-[#231519]",
+  "bg-[#FF8A70] text-[#1F1A1D]",
+  "bg-[#FFC22E] text-[#1F1A1D]",
+  "bg-[#A5DB55] text-[#1F1A1D]",
+  "bg-[#FF8FC3] text-[#1F1A1D]",
+  "bg-[#7CC4FF] text-[#1F1A1D]",
 ];
 
 const PARCHI_HEX_COLORS = [
-  "#FE9E91",
-  "#FDB022",
-  "#CFE0A6",
-  "#F7C2D2",
-  "#C9DDF2",
-  "#FEFACA",
+  "#FF8A70",
+  "#FFC22E",
+  "#A5DB55",
+  "#FF8FC3",
+  "#7CC4FF",
 ];
 
 export function avatarColorClass(seed: string): string {

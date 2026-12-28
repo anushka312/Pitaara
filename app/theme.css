@@ -1,76 +1,72 @@
 /*
- * Pitaara Design Tokens — Modern, Calm, Confident (Flat, No Gradients)
+ * Pitaara Theme Tokens — Exact match to pitaara-ui_(1).html
  */
 
 :root {
-  /* Core palette */
-  --pitaara-bg: #faf8f4;
-  --pitaara-desktop-bg: #efeae2;
-  --pitaara-ink: #231519;
-  --pitaara-plum: #8e1d55;
-  --pitaara-plum-hover: #731644;
-  --pitaara-plum-soft: #f5e6ed;
-  --pitaara-dark: #2e121f;
-  --pitaara-dark-surface: #3f1d2d;
-  --pitaara-dark-line: #542d3f;
-  --pitaara-dark-muted: #d6bec9;
   --pitaara-cream: #fefaca;
-  --pitaara-marigold: #fdb022;
-  --pitaara-marigold-soft: #fff2cc;
-  --pitaara-peach: #fe9e91;
-  --pitaara-muted: #6e5f63;
-  --pitaara-subtle: #8b7c80;
-  --pitaara-line: #ece5dc;
-  --pitaara-line-strong: #d9cfc2;
+  --pitaara-bg: #fff9ee;
+  --pitaara-wash-top: #ffd29a;
+  --pitaara-wash-mid: #ffe9cc;
+  --pitaara-wash-end: #fffaf3;
+  --pitaara-ink: #1f1a1d;
+  --pitaara-muted: #554d52;
+  --pitaara-subtle: #9a9195;
+  --pitaara-dark: #351503;
+  --pitaara-dark-top: #8a3a0c;
+  --pitaara-dark-end-ink: #24141c;
+  --pitaara-dark-close: #3d2732;
+  --pitaara-dark-muted: #e3c4d4;
+  --pitaara-dark-ring: #6b3a50;
+
+  --pitaara-primary: #b8430a;
+  --pitaara-primary-2: #c75000;
+  --pitaara-primary-shadow: #7a2c00;
+  --pitaara-hero-1: #9e3600;
+  --pitaara-hero-2: #d95d00;
+  --pitaara-hero-sub: #ffe6cf;
+
+  --pitaara-marigold: #ffc22e;
+  --pitaara-marigold-ink: #2a0b1e;
+  --pitaara-banner-bg: #fff3c9;
+  --pitaara-banner-border: #f0d48a;
+  --pitaara-highlight: #fce8b0;
+
+  --pitaara-line: #f1e6d6;
+  --pitaara-card-border: #fadcc2;
+  --pitaara-input-border: #f3d9c4;
+  --pitaara-slot: #e7dfd6;
+  --pitaara-toggle-track: #fbe3d6;
+  --pitaara-play-bg: #ffebd9;
+  --pitaara-bubble-play-bg: #f3eee9;
+
+  --pitaara-call-bg: #e6f2d5;
+  --pitaara-call-ink: #2f6b1f;
+
+  --pitaara-mic-1: #6c3bea;
+  --pitaara-mic-2: #9b4dff;
+
+  --pitaara-focus: #2563eb;
   --pitaara-white: #ffffff;
-  --pitaara-surface-muted: #f2ece3;
-  --pitaara-green: #266038;
-  --pitaara-green-soft: #e6f0e8;
   --pitaara-danger: #b3263e;
   --pitaara-danger-soft: #fae8eb;
-
-  /* Sender parchi solid colors */
-  --parchi-peach: #fe9e91;
-  --parchi-marigold: #fdb022;
-  --parchi-sage: #cfe0a6;
-  --parchi-cream: #fefaca;
-  --parchi-blush: #f7c2d2;
-  --parchi-sky: #c9ddf2;
+  --pitaara-success: #2f6b1f;
+  --pitaara-success-soft: #e6f2d5;
 
   /* Backward-compatible semantic aliases */
-  --pitaara-primary: var(--pitaara-plum);
-  --pitaara-primary-hover: var(--pitaara-plum-hover);
-  --pitaara-primary-soft: var(--pitaara-plum-soft);
-  --pitaara-on-primary: var(--pitaara-white);
-  --pitaara-accent: var(--pitaara-marigold);
-  --pitaara-accent-soft: var(--pitaara-marigold-soft);
+  --pitaara-plum: var(--pitaara-primary);
+  --pitaara-plum-hover: #9e3600;
+  --pitaara-plum-soft: #ffe6cf;
+  --pitaara-peach: #ff8a70;
+  --pitaara-sage: #a5db55;
+  --pitaara-green: var(--pitaara-call-ink);
+  --pitaara-border: var(--pitaara-card-border);
+  --pitaara-border-strong: var(--pitaara-input-border);
   --pitaara-surface: var(--pitaara-white);
+  --pitaara-surface-muted: var(--pitaara-toggle-track);
   --pitaara-text: var(--pitaara-ink);
   --pitaara-text-muted: var(--pitaara-muted);
   --pitaara-text-subtle: var(--pitaara-subtle);
-  --pitaara-border: var(--pitaara-line);
-  --pitaara-border-strong: var(--pitaara-line-strong);
-  --pitaara-success: var(--pitaara-green);
-  --pitaara-success-soft: var(--pitaara-green-soft);
-  --pitaara-danger-text: #8c1c30;
-  --pitaara-olive: #566e38;
-  --pitaara-orange: #c95816;
-  --pitaara-coral: #d95248;
-  --pitaara-hot-pink: var(--pitaara-plum);
-  --pitaara-pink: var(--pitaara-plum);
-  --pitaara-sage: #cfe0a6;
-  --pitaara-bubble-you: #fefaca;
-  --pitaara-photo-placeholder: #efe9df;
-  --pitaara-nav-bg: #ffffff;
-  --pitaara-yellow: var(--pitaara-marigold);
-  --pitaara-light-yellow: var(--pitaara-cream);
-  --pitaara-purple: var(--pitaara-plum);
-  --pitaara-light-purple: var(--pitaara-plum-hover);
-  --pitaara-light-green: var(--pitaara-sage);
-  --pitaara-dull-green: #8e9e79;
-  --pitaara-focus: var(--pitaara-plum);
-
-  /* Calm subtle shadows */
-  --pitaara-shadow-card: 0 2px 10px -4px rgba(35, 21, 25, 0.08);
-  --pitaara-shadow-parchi: 0 10px 20px -12px rgba(46, 18, 31, 0.42);
+  --pitaara-on-primary: var(--pitaara-white);
+  --pitaara-accent: var(--pitaara-marigold);
+  --pitaara-accent-soft: var(--pitaara-banner-bg);
 }

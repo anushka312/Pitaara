@@ -56,16 +56,13 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="pitaara-card space-y-4 p-5">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error ? <Message tone="error">{error}</Message> : null}
       {notice ? <Message tone="success">{notice}</Message> : null}
 
-      <div className="space-y-1.5">
-        <label htmlFor="new-password" className="block text-[13px] font-bold text-ink">
-          New password
-        </label>
+      <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+        New password
         <input
-          id="new-password"
           type="password"
           autoComplete="new-password"
           required
@@ -73,16 +70,13 @@ export function ResetPasswordForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="At least 8 characters"
-          className="pitaara-input h-12 w-full px-4 text-[15px]"
+          className="pitaara-input h-[50px] px-[14px]"
         />
-      </div>
+      </label>
 
-      <div className="space-y-1.5">
-        <label htmlFor="confirm-password" className="block text-[13px] font-bold text-ink">
-          Confirm new password
-        </label>
+      <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+        Confirm new password
         <input
-          id="confirm-password"
           type="password"
           autoComplete="new-password"
           required
@@ -90,12 +84,12 @@ export function ResetPasswordForm() {
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           placeholder="Repeat your new password"
-          className="pitaara-input h-12 w-full px-4 text-[15px]"
+          className="pitaara-input h-[50px] px-[14px]"
         />
-      </div>
+      </label>
 
-      <BigButton type="submit" disabled={submitting}>
-        {submitting ? "Updating password..." : "Update password"}
+      <BigButton type="submit" disabled={submitting} className="mt-2">
+        {submitting ? "Updating password…" : "Update password"}
       </BigButton>
     </form>
   );

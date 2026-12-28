@@ -3,9 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BigButton } from "@/components/BigButton";
 import { JoinCircleClient } from "@/components/circles/JoinCircleClient";
-import { ClockIcon } from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
-import { PitaaraLogoMark } from "@/components/PitaaraArt";
+import { AvatarCircle } from "@/components/PitaaraArt";
 import { getAuthenticatedContext, getProfileByAuthId } from "@/lib/auth/server";
 import { formatRecapLabel } from "@/lib/circles";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,76 +52,90 @@ export default async function JoinCirclePage({
     circlePreview = null;
   }
 
-  return (
-    <main className="flex min-h-[calc(100dvh-6rem)] flex-col justify-center gap-6 animate-pitaara-slide-in">
-      <div className="space-y-1.5 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.1em] text-plum">
-          You&apos;re invited
-        </p>
-        <h1 className="font-title text-[26px] font-bold tracking-[-0.025em] text-ink">
-          Join circle
-        </h1>
-        <p className="text-sm text-muted">
-          Code{" "}
-          <code className="rounded-[8px] bg-surface-muted px-2 py-0.5 font-bold tracking-wider text-ink">
-            {inviteCode}
-          </code>
-        </p>
-      </div>
+  const circleTitle =
+    circlePreview?.type === "direct"
+      ? "Direct chat invite"
+      : circlePreview?.name || "Pitaara circle";
 
-      {!circlePreview ? (
-        <div className="pitaara-card space-y-4 p-6">
-          <Message tone="error" title="Invite not found">
-            This invite link looks invalid or expired. Ask your friend for a
-            fresh link.
-          </Message>
-          <Link href="/people" className="block">
-            <BigButton variant="secondary">Go to People</BigButton>
+  return (
+    <div className="-mx-5 flex min-h-dvh flex-col bg-[#FEFACA] px-5 text-[#1F1A1D]">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <Link
+          href={user ? "/people" : "/"}
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-white text-[#1F1A1D]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </Link>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]" />
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-[28px] pb-3">
+        {!circlePreview ? (
+          <div className="pitaara-card space-y-4 p-5">
+            <Message tone="error" title="Link doesn’t work">
+              Ask for a new invite link. Code <strong>{inviteCode}</strong> was not found.
+            </Message>
+            <Link href={user ? "/people" : "/"} className="block">
+              <BigButton variant="secondary">Home</BigButton>
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-center">
+              <AvatarCircle name={circleTitle} size="xl" />
+            </div>
+
+            <div className="text-center">
+              <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
+                You’re invited
+              </h1>
+              <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
+                Join to hear the family’s week in your language.
+              </p>
+            </div>
+
+            <div className="pitaara-card overflow-hidden">
+              <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
+                <AvatarCircle name={circleTitle} size="md" />
+                <div className="min-w-0 flex-1 leading-[1.45]">
+                  <div className="truncate font-semibold text-[#1F1A1D]">
+                    {circleTitle}
+                  </div>
+                  <div className="truncate text-[13px] text-[#554D52]">
+                    {circlePreview.type} ·{" "}
+                    {formatRecapLabel(
+                      circlePreview.recap_day,
+                      circlePreview.recap_time,
+                      circlePreview.timezone
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      {circlePreview ? (
+        <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+          {user ? (
+            <JoinCircleClient inviteCode={inviteCode} />
+          ) : (
+            <Link
+              href={`/login?next=${encodeURIComponent(`/join/${inviteCode}`)}`}
+              className="block"
+            >
+              <BigButton>Join family</BigButton>
+            </Link>
+          )}
+          <Link href={user ? "/home" : "/"} className="block">
+            <BigButton variant="ghost" className="text-[#1F1A1D]">
+              Not now
+            </BigButton>
           </Link>
         </div>
-      ) : (
-        <div className="pitaara-card overflow-hidden">
-          <div className="flex flex-col items-center bg-cream px-6 py-7 text-center">
-            <PitaaraLogoMark size="sm" />
-            <span className="mt-3 rounded-[10px] bg-surface px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ink">
-              {circlePreview.type}
-            </span>
-            <h2 className="mt-2 font-title text-xl font-bold text-ink">
-              {circlePreview.type === "direct"
-                ? "Direct chat invite"
-                : circlePreview.name || "Pitaara circle"}
-            </h2>
-            <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
-              <ClockIcon className="h-3.5 w-3.5" />
-              <span>
-                {formatRecapLabel(
-                  circlePreview.recap_day,
-                  circlePreview.recap_time,
-                  circlePreview.timezone
-                )}
-              </span>
-            </p>
-          </div>
-
-          <div className="space-y-4 p-5">
-            {user ? (
-              <JoinCircleClient inviteCode={inviteCode} />
-            ) : (
-              <div className="space-y-3 text-center">
-                <p className="text-sm text-muted">
-                  Log in or sign up to join this {circlePreview.type === "direct" ? "chat" : "circle"}.
-                </p>
-                <Link
-                  href={`/login?next=${encodeURIComponent(`/join/${inviteCode}`)}`}
-                  className="block"
-                >
-                  <BigButton>Log in to join</BigButton>
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </main>
+      ) : null}
+    </div>
   );
 }

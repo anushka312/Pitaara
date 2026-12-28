@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { PitaaraLogoMark } from "@/components/PitaaraArt";
 
 const SPLASH_SEEN_KEY = "pitaara_splash_seen";
 
 /**
- * Calm welcome/opening screen using the real logo file from public/logo.png
- * (no confetti, no doodles, no handwritten fonts, no gradients).
+ * Exact Welcome screen from pitaara-ui_(1).html:
+ * warm wash bg, 300x306 framed real logo, Bricolage heading, chunky Get started, ghost invite link.
  */
 export function SplashIntro({
   nextHref = "/login",
@@ -22,33 +22,19 @@ export function SplashIntro({
   isLoggedIn?: boolean;
 }) {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
+  const [showInviteInput, setShowInviteInput] = useState(false);
+  const [inviteCode, setInviteCode] = useState("");
 
   useEffect(() => {
     if (!forceReplay && typeof window !== "undefined") {
       try {
-        if (localStorage.getItem(SPLASH_SEEN_KEY) === "1") {
+        if (localStorage.getItem(SPLASH_SEEN_KEY) === "1" && isLoggedIn) {
           router.replace(nextHref);
-          return;
         }
       } catch {
         // ignore storage errors
       }
     }
-
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(SPLASH_SEEN_KEY, "1");
-      } catch {
-        // ignore
-      }
-      setReady(true);
-      if (isLoggedIn && !forceReplay) {
-        router.replace(nextHref);
-      }
-    }, 900);
-
-    return () => clearTimeout(timer);
   }, [forceReplay, isLoggedIn, nextHref, router]);
 
   function markSeen() {
@@ -59,46 +45,62 @@ export function SplashIntro({
     }
   }
 
-  return (
-    <main className="-mx-5 -mt-6 -mb-28 flex min-h-dvh flex-col justify-between bg-bg px-5 pt-6 pb-[calc(env(safe-area-inset-bottom)+1.75rem)]">
-      <div className="flex justify-end">
-        {!ready ? (
-          <Link
-            href={nextHref}
-            onClick={markSeen}
-            className="rounded-[12px] border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-ink"
-          >
-            Skip
-          </Link>
-        ) : (
-          <span className="h-7" aria-hidden="true" />
-        )}
-      </div>
+  function handleInviteSubmit(e: FormEvent) {
+    e.preventDefault();
+    const cleaned = inviteCode.trim().replace(/^.*\/join\//i, "").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!cleaned) return;
+    markSeen();
+    router.push(`/join/${cleaned.toUpperCase()}`);
+  }
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-7 text-center">
-        <PitaaraLogoMark size="lg" className="h-64 w-64 animate-pitaara-logo-open" />
-        <div className="space-y-2">
-          <h1 className="font-title text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-ink">
-            Good things spill out.
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-[36px] px-0 pt-6 pb-3">
+        <div className="flex justify-center">
+          <PitaaraLogoMark size="welcome" framed />
+        </div>
+
+        <div className="text-center">
+          <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
+            Your family’s week, in words everyone gets
           </h1>
-          <p className="mx-auto max-w-[260px] text-[15px] leading-relaxed text-muted">
-            Voice notes, photos and a weekly box — heard in everyone&apos;s own language.
+          <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
+            Share small moments by voice. Open them together.
           </p>
         </div>
-      </div>
 
-      <div className={`space-y-2.5 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
+        {showInviteInput ? (
+          <form onSubmit={handleInviteSubmit} className="flex flex-col gap-2.5">
+            <input
+              type="text"
+              autoFocus
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="Paste invite link or code"
+              aria-label="Invite link or code"
+              className="pitaara-input h-[50px] px-3.5"
+            />
+            <BigButton type="submit" variant="secondary">
+              Open invite
+            </BigButton>
+          </form>
+        ) : null}
+      </main>
+
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <Link href={nextHref} onClick={markSeen} className="block">
           <BigButton variant="primary">
             {isLoggedIn ? "Continue to Pitaara" : "Get started"}
           </BigButton>
         </Link>
-        {!isLoggedIn ? (
-          <Link href="/login?mode=signup" onClick={markSeen} className="block">
-            <BigButton variant="secondary">Create account</BigButton>
-          </Link>
-        ) : null}
+        <BigButton
+          variant="ghost"
+          onClick={() => setShowInviteInput((v) => !v)}
+          className="text-[#1F1A1D]"
+        >
+          I have an invite link
+        </BigButton>
       </div>
-    </main>
+    </div>
   );
 }

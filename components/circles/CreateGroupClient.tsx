@@ -1,19 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ClockIcon,
-  CloseIcon,
-  SearchIcon,
-} from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
-import { useI18n } from "@/components/I18nProvider";
-import { languageLabel } from "@/lib/format";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import type { RecapDay } from "@/lib/types";
 
 interface CircleMemberSummary {
@@ -31,27 +25,19 @@ interface CircleItem {
   members: CircleMemberSummary[];
 }
 
-const DAYS: RecapDay[] = [
-  "sunday",
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-];
-
+/**
+ * Exact CreateGroup screen from pitaara-ui_(1).html.
+ */
 export function CreateGroupClient({ myUserId }: { myUserId: string }) {
   const router = useRouter();
-  const { t, lang } = useI18n();
   const [groupName, setGroupName] = useState("");
   const [groupType, setGroupType] = useState<"family" | "friends">("family");
   const [recapDay, setRecapDay] = useState<RecapDay>("sunday");
-  const [recapTime, setRecapTime] = useState("18:00");
+  const [recapTime, setRecapTime] = useState("16:00");
   const [friends, setFriends] = useState<CircleMemberSummary[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(true);
-  const [search, setSearch] = useState("");
   const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
+  const [showAddMember, setShowAddMember] = useState(false);
   const [extraUsername, setExtraUsername] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,14 +67,6 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
     };
   }, [myUserId]);
 
-  const query = search.trim().toLowerCase();
-  const filteredFriends = useMemo(() => {
-    if (!query) return friends;
-    return friends.filter(
-      (f) => f.name.toLowerCase().includes(query) || f.username.toLowerCase().includes(query)
-    );
-  }, [friends, query]);
-
   function toggleUsername(username: string) {
     setSelectedUsernames((prev) =>
       prev.includes(username) ? prev.filter((u) => u !== username) : [...prev, username]
@@ -107,6 +85,7 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       setSelectedUsernames((prev) => [...prev, cleaned]);
     }
     setExtraUsername("");
+    setShowAddMember(false);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -132,214 +111,190 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       });
       const data = (await res.json()) as { circle?: { id: string }; error?: string };
       if (!res.ok || !data.circle) {
-        setError(data.error ?? t.errorGeneric);
+        setError(data.error ?? "Could not create group.");
         return;
       }
       router.push(`/chat/${data.circle.id}`);
       router.refresh();
     } catch {
-      setError(t.errorGeneric);
+      setError("Could not reach the server. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-6 animate-pitaara-slide-in"
-    >
-      <div className="space-y-5">
-        <header className="flex items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-line-strong"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="font-title text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
-              {t.createGroup.replace(/^\+\s*/, "")}
-            </h1>
-            <p className="text-[13px] text-muted">{t.sendToSubtitle}</p>
-          </div>
-        </header>
+  const quickDay: RecapDay =
+    recapDay === "friday" || recapDay === "saturday" ? recapDay : "sunday";
 
+  return (
+    <form onSubmit={handleSubmit} className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </button>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          New group
+        </h1>
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col gap-4 pt-1 pb-4">
         {error ? <Message tone="error">{error}</Message> : null}
 
-        <section className="pitaara-card space-y-4 p-5">
-          <div className="space-y-1.5">
-            <label htmlFor="group-name" className="block text-[13px] font-bold text-ink">
-              Group name
-            </label>
-            <input
-              id="group-name"
-              type="text"
-              required
-              maxLength={60}
-              value={groupName}
-              onChange={(e) => setGroupName(e.target.value)}
-              placeholder="e.g. Anu ki family"
-              className="pitaara-input h-12 w-full px-4 text-[15px]"
-            />
-          </div>
+        <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+          Group name
+          <input
+            type="text"
+            required
+            maxLength={60}
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            placeholder="Anu ki family"
+            className="pitaara-input h-[50px] px-[14px]"
+          />
+        </label>
 
-          <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
-            {(["family", "friends"] as const).map((gType) => (
-              <button
-                key={gType}
-                type="button"
-                onClick={() => setGroupType(gType)}
-                className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold capitalize transition-colors ${
-                  groupType === gType ? "bg-marigold text-ink" : "text-muted hover:text-ink"
-                }`}
-              >
-                {gType}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col gap-[6px]">
+          <SectionHeader title="Type" />
+          <SegmentedToggle
+            ariaLabel="Group type"
+            value={groupType}
+            onChange={setGroupType}
+            options={[
+              { value: "family", label: "Family" },
+              { value: "friends", label: "Friends" },
+            ]}
+          />
+        </div>
 
-          <div className="space-y-1.5">
-            <p className="inline-flex items-center gap-1.5 text-[13px] font-bold text-ink">
-              <ClockIcon className="h-3.5 w-3.5 text-muted" />
-              <span>{t.scheduleTitle}</span>
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <select
-                value={recapDay}
-                onChange={(e) => setRecapDay(e.target.value as RecapDay)}
-                className="pitaara-input h-11 px-3 text-sm font-semibold capitalize"
-              >
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="time"
-                value={recapTime}
-                onChange={(e) => setRecapTime(e.target.value)}
-                className="pitaara-input h-11 px-3 text-sm font-semibold"
-              />
-            </div>
-          </div>
-        </section>
+        <div className="flex flex-col gap-[6px]">
+          <SectionHeader title="Box opens on" />
+          <SegmentedToggle
+            ariaLabel="Recap day"
+            value={quickDay}
+            onChange={setRecapDay}
+            options={[
+              { value: "sunday", label: "Sunday" },
+              { value: "friday", label: "Friday" },
+              { value: "saturday", label: "Saturday" },
+            ]}
+          />
+        </div>
 
-        <section className="space-y-2">
-          <h2 className="text-[13px] font-bold text-ink">{t.inviteByUsername}</h2>
+        <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+          Time
+          <input
+            type="time"
+            value={recapTime}
+            onChange={(e) => setRecapTime(e.target.value)}
+            className="pitaara-input h-[50px] px-[14px]"
+          />
+        </label>
+
+        <SectionHeader
+          title="Members"
+          action={
+            <button
+              type="button"
+              onClick={() => setShowAddMember((v) => !v)}
+              className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-[#B8430A]"
+            >
+              + Add
+            </button>
+          }
+        />
+
+        {showAddMember ? (
           <div className="flex gap-2">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold text-subtle">
-                @
-              </span>
-              <input
-                type="text"
-                value={extraUsername}
-                onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddExtraUsername();
-                  }
-                }}
-                placeholder="papa_ji"
-                className="pitaara-input h-11 w-full pr-4 pl-8 text-sm"
-              />
-            </div>
+            <input
+              type="text"
+              value={extraUsername}
+              onChange={(e) => setExtraUsername(e.target.value.toLowerCase())}
+              placeholder="username"
+              className="pitaara-input h-[46px] flex-1 px-3.5"
+            />
             <button
               type="button"
               onClick={handleAddExtraUsername}
-              className="h-11 cursor-pointer rounded-[14px] bg-plum px-5 text-sm font-bold text-white hover:bg-plum-hover"
+              className="pitaara-btn-primary h-[46px] cursor-pointer rounded-[12px] px-4 text-[14px] font-bold text-white"
             >
               Add
             </button>
           </div>
+        ) : null}
 
-          {selectedUsernames.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {selectedUsernames.map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => toggleUsername(u)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] bg-plum-soft px-3 py-1.5 text-xs font-bold text-plum"
-                >
-                  <span>@{u}</span>
-                  <CloseIcon className="h-3 w-3" />
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </section>
-
-        <section className="space-y-2">
-          <h2 className="text-[13px] font-bold text-ink">{t.friends}</h2>
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-subtle" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="pitaara-input h-11 w-full pr-4 pl-10 text-sm"
-            />
+        {loadingFriends ? (
+          <p className="py-4 text-center text-[14px] text-[#554D52]">Loading…</p>
+        ) : friends.length === 0 && selectedUsernames.length === 0 ? (
+          <div className="pitaara-card px-[14px] py-5 text-center text-[13px] text-[#554D52]">
+            Tap “+ Add” to invite someone by username, or share the invite link later.
           </div>
-
-          {loadingFriends ? (
-            <p className="py-6 text-center text-sm text-muted">{t.loading}</p>
-          ) : filteredFriends.length === 0 ? (
-            <p className="pitaara-card p-4 text-center text-sm text-muted">{t.noFriendsYet}</p>
-          ) : (
-            <div className="pitaara-card divide-y divide-line overflow-hidden">
-              {filteredFriends.map((friend) => {
-                const checked = selectedUsernames.includes(friend.username);
-                return (
-                  <button
-                    key={friend.user_id}
-                    type="button"
-                    onClick={() => toggleUsername(friend.username)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left ${
-                      checked ? "bg-plum-soft/60" : "hover:bg-bg"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <AvatarCircle name={friend.name} photoUrl={friend.photo_url} />
-                      <div className="min-w-0">
-                        <p className="truncate font-title text-[15px] font-bold text-ink">
-                          {friend.name}
-                        </p>
-                        <p className="truncate text-xs text-muted">
-                          @{friend.username} · {languageLabel(friend.language, lang)}
-                        </p>
-                      </div>
+        ) : (
+          <div className="pitaara-card overflow-hidden">
+            {friends.map((friend, idx) => {
+              const checked = selectedUsernames.includes(friend.username);
+              return (
+                <label
+                  key={friend.user_id}
+                  className={`flex min-h-[68px] cursor-pointer items-center gap-3 px-[14px] ${
+                    idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                  }`}
+                >
+                  <AvatarCircle name={friend.name} photoUrl={friend.photo_url} />
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <div className="truncate font-semibold text-[#1F1A1D]">
+                      {friend.name}
                     </div>
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                        checked
-                          ? "border-plum bg-plum text-white"
-                          : "border-line-strong bg-surface"
-                      }`}
-                    >
-                      {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
-                    </span>
+                    <div className="truncate text-[13px] text-[#554D52]">
+                      @{friend.username}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleUsername(friend.username)}
+                    aria-label={friend.name}
+                    className="h-[22px] w-[22px] shrink-0 accent-[#B8430A]"
+                  />
+                </label>
+              );
+            })}
+            {selectedUsernames
+              .filter((u) => !friends.some((f) => f.username === u))
+              .map((u, idx) => (
+                <div
+                  key={u}
+                  className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                    friends.length > 0 || idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                  }`}
+                >
+                  <AvatarCircle name={u} />
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <div className="truncate font-semibold text-[#1F1A1D]">@{u}</div>
+                    <div className="text-[13px] text-[#554D52]">Added by username</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleUsername(u)}
+                    className="cursor-pointer border-0 bg-transparent text-[13px] font-bold text-[#B8430A]"
+                  >
+                    Remove
                   </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </main>
 
-      <BigButton type="submit" disabled={submitting || !groupName.trim()}>
-        {submitting
-          ? t.saving
-          : selectedUsernames.length > 0
-          ? `Create group (${selectedUsernames.length} invited)`
-          : t.createGroup.replace(/^\+\s*/, "")}
-      </BigButton>
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <BigButton type="submit" disabled={submitting || !groupName.trim()}>
+          {submitting ? "Creating…" : "Create group"}
+        </BigButton>
+      </div>
     </form>
   );
 }

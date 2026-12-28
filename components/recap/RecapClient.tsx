@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
-import { PhoneIcon } from "@/components/Icons";
+import { ChevronLeftIcon, ChevronRightIcon, PhoneIcon } from "@/components/Icons";
 import { Loading } from "@/components/Loading";
 import { Message } from "@/components/Message";
 import { MomentPlayer } from "@/components/MomentPlayer";
@@ -63,8 +64,11 @@ interface TranslationData {
   language?: string;
 }
 
-type ViewStage = "box" | "opening" | "moment" | "end";
+type ViewStage = "box" | "opening" | "inside" | "moment" | "end";
 
+/**
+ * Exact Box, Opening, Inside, Moment, and End screens from pitaara-ui_(1).html.
+ */
 export function RecapClient({
   initialCircleId,
 }: {
@@ -166,8 +170,8 @@ export function RecapClient({
       const count = Math.min(3, totalWaiting);
       return Array.from({ length: count }).map((_, idx) => ({
         key: `sealed-${idx}`,
-        senderName: lang === "hi" ? "परिवार" : "Circle",
-        title: lang === "hi" ? "बंद पर्ची" : "Sealed slip",
+        senderName: lang === "hi" ? "परिवार" : activeCircle?.name?.split(/\s+/)[0] || "Circle",
+        title: lang === "hi" ? "बंद पर्ची" : "Sealed",
         kind: "sealed" as ParchiKind,
       }));
     }
@@ -182,7 +186,7 @@ export function RecapClient({
         kind,
       };
     });
-  }, [groups, lang, totalWaiting]);
+  }, [activeCircle?.name, groups, lang, totalWaiting]);
 
   async function handleOpenNowDemo() {
     if (!activeCircle) return;
@@ -208,12 +212,9 @@ export function RecapClient({
     }
   }
 
-  async function handleToggleTranslate(post: RecapPost) {
+  async function handleEnsureTranslated(post: RecapPost) {
     if (translations[post.id]) {
-      setShowOriginalByPost((prev) => ({
-        ...prev,
-        [post.id]: !prev[post.id],
-      }));
+      setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
       return;
     }
     setTranslatingId(post.id);
@@ -279,27 +280,26 @@ export function RecapClient({
     return <Loading label={t.loading} />;
   }
 
-  // ===== DARK OPENING SCREEN (#2E121F): Logo scales up, parchis fly out one by one =====
+  // ===== #Opening: Dark amber gradient, tilted Kalam parchis, wiggling 270x275 logo, #FFC22E button =====
   if (stage === "opening") {
     const groupLabel = activeCircle?.name || activeCircle?.type || t.pitaaraTitle;
     return (
-      <div className="fixed inset-0 z-40 flex justify-center bg-desktop-bg/85">
-        <div className="flex min-h-dvh w-full max-w-[390px] flex-col justify-between bg-dark px-5 pt-10 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-white">
-          <div className="text-center space-y-2 animate-pitaara-slide-in">
-            <h1 className="font-title text-[28px] font-bold leading-[1.2] tracking-[-0.02em] text-white">
-              {lang === "hi" ? "खोलो! इस हफ़्ते की यादें" : "Kholo! Your week is here"}
-            </h1>
-            <p className="text-sm text-dark-muted">
-              {groupLabel} · {totalOpenedMoments}{" "}
-              {totalOpenedMoments === 1 ? "parchi" : "parchis"}
-            </p>
-          </div>
+      <div className="fixed inset-0 z-40 flex justify-center bg-black/40">
+        <div className="pitaara-dark-wash flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden text-white">
+          <main className="flex min-h-0 flex-1 flex-col justify-center gap-[32px] px-5 pt-4 pb-3">
+            <div className="text-center">
+              <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-white">
+                {lang === "hi" ? "खोलो! इस हफ़्ते की यादें" : "Kholo! Your week is here"}
+              </h1>
+              <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
+                {groupLabel} · {totalOpenedMoments}{" "}
+                {totalOpenedMoments === 1 ? "parchi" : "parchis"}
+              </p>
+            </div>
 
-          <div className="flex flex-1 flex-col items-center justify-center gap-8 py-6">
-            {/* Parchis fly out one by one — tap any parchi to flip into that moment */}
             {groups.length > 0 ? (
-              <div className="flex flex-wrap items-stretch justify-center gap-2.5">
-                {groups.slice(0, 6).map((group, idx) => {
+              <div className="flex flex-none justify-center gap-[4px] py-[6px]">
+                {groups.slice(0, 3).map((group, idx) => {
                   const first = group.posts[0];
                   const hasPhoto = Boolean(first?.photo_url);
                   const kind: ParchiKind =
@@ -315,7 +315,6 @@ export function RecapClient({
                       )}
                       kind={kind}
                       index={idx}
-                      animateFlyOut
                       onClick={() => {
                         setGroupIndex(idx);
                         setPostIndex(0);
@@ -327,29 +326,30 @@ export function RecapClient({
               </div>
             ) : null}
 
-            {/* Real logo scaling up cleanly */}
-            <PitaaraLogoMark size="lg" className="animate-pitaara-logo-open" />
-          </div>
+            <div className="flex justify-center">
+              <PitaaraLogoMark size="opening" wiggle />
+            </div>
+          </main>
 
-          <div className="space-y-2.5">
+          <div className="flex flex-none flex-col gap-[10px] px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
             <BigButton
               variant="amber"
               disabled={groups.length === 0}
               onClick={() => {
                 setGroupIndex(0);
                 setPostIndex(0);
-                setStage("moment");
+                setStage("inside");
               }}
             >
-              {lang === "hi" ? "पिटारा खोलें" : "Open the Pitaara"}
+              Open the Pitaara
             </BigButton>
-            <button
-              type="button"
+            <BigButton
+              variant="ghost"
               onClick={() => setStage("box")}
-              className="flex h-10 w-full cursor-pointer items-center justify-center text-sm font-semibold text-dark-muted hover:text-white"
+              className="text-white/80"
             >
-              {t.back}
-            </button>
+              Back
+            </BigButton>
           </div>
           {renderModals()}
         </div>
@@ -357,7 +357,128 @@ export function RecapClient({
     );
   }
 
-  // ===== MOMENT PLAYER (flips in from tapped parchi) =====
+  // ===== #Inside: This week (1 of N), big 300px photo slot, prev/next arrows + avatars, sender card =====
+  if (stage === "inside" && groups[groupIndex]) {
+    const group = groups[groupIndex];
+    const firstPost = group.posts[0];
+    const senderFirst = group.sender.name.split(/\s+/)[0] || group.sender.name;
+
+    return (
+      <div className="flex min-h-[calc(100dvh-6rem)] flex-col">
+        <header className="flex h-[72px] flex-none items-center gap-3">
+          <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
+            This week
+          </h1>
+          <span className="text-[13px] font-medium text-[#554D52]">
+            {groupIndex + 1} of {groups.length}
+          </span>
+        </header>
+
+        <main className="flex min-h-0 flex-1 flex-col gap-[14px] pt-1 pb-3">
+          <div className="flex min-h-[300px] flex-1 items-center justify-center overflow-hidden rounded-[22px] bg-[#E7DFD6] text-[15px] text-[#554D52]">
+            {firstPost?.photo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={firstPost.photo_url}
+                alt={`${senderFirst}’s photo`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span>{senderFirst}’s moment</span>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              disabled={groupIndex === 0}
+              onClick={() => {
+                setGroupIndex((i) => Math.max(0, i - 1));
+                setPostIndex(0);
+              }}
+              aria-label="Previous person"
+              className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D] disabled:opacity-40"
+            >
+              <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+
+            <div className="flex gap-[10px]">
+              {groups.slice(0, 5).map((g, idx) => (
+                <button
+                  key={g.sender.id}
+                  type="button"
+                  onClick={() => {
+                    setGroupIndex(idx);
+                    setPostIndex(0);
+                  }}
+                  aria-label={g.sender.name}
+                  className={`cursor-pointer rounded-full border-0 bg-transparent p-0 transition-transform ${
+                    idx === groupIndex ? "ring-2 ring-[#B8430A] ring-offset-2" : "opacity-75"
+                  }`}
+                >
+                  <AvatarCircle
+                    name={g.sender.name}
+                    photoUrl={g.sender.photo_url}
+                    size="md"
+                  />
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              disabled={groupIndex >= groups.length - 1}
+              onClick={() => {
+                setGroupIndex((i) => Math.min(groups.length - 1, i + 1));
+                setPostIndex(0);
+              }}
+              aria-label="Next person"
+              className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D] disabled:opacity-40"
+            >
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="pitaara-card overflow-hidden">
+            <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
+              <div className="min-w-0 flex-1 leading-[1.45]">
+                <div className="truncate font-semibold text-[#1F1A1D]">
+                  {group.sender.name}
+                </div>
+                <div className="truncate text-[13px] text-[#554D52]">
+                  {firstPost?.original_text || "Voice moment"}
+                </div>
+              </div>
+              {firstPost?.audio_url ? (
+                <AudioPlayer
+                  src={firstPost.audio_url}
+                  variant="iconOnly"
+                  tone="soft"
+                  label={group.sender.name}
+                />
+              ) : null}
+            </div>
+          </div>
+        </main>
+
+        <div className="flex flex-none flex-col gap-[10px] pt-2 pb-4">
+          <BigButton
+            variant="secondary"
+            onClick={() => {
+              setPostIndex(0);
+              setStage("moment");
+            }}
+          >
+            Open this moment
+          </BigButton>
+        </div>
+
+        {renderModals()}
+      </div>
+    );
+  }
+
+  // ===== #Moment =====
   if (stage === "moment" && groups[groupIndex]) {
     const group = groups[groupIndex];
     const post = group.posts[postIndex] ?? group.posts[0];
@@ -372,6 +493,7 @@ export function RecapClient({
     const isSaved =
       post.id in savedOverrides ? savedOverrides[post.id] : Boolean(post.saved_by_me);
     const groupTitle = post?.circle?.name || activeCircle?.name || t.pitaaraTitle;
+    const nextFirst = nextGroup?.sender.name.split(/\s+/)[0] || nextGroup?.sender.name;
 
     return (
       <>
@@ -392,8 +514,11 @@ export function RecapClient({
           isSaved={isSaved}
           saving={savingId === post.id}
           error={error}
-          onClose={() => setStage("box")}
-          onToggleTranslate={() => void handleToggleTranslate(post)}
+          onClose={() => setStage("inside")}
+          onShowTranslated={() => void handleEnsureTranslated(post)}
+          onShowOriginal={() =>
+            setShowOriginalByPost((prev) => ({ ...prev, [post.id]: true }))
+          }
           onToggleSave={() => void handleToggleSave(post)}
           onReply={() => {
             setReplyTarget({
@@ -411,34 +536,30 @@ export function RecapClient({
               setStage("end");
             }
           }}
-          nextLabel={nextGroup ? t.nextPerson(nextGroup.sender.name) : t.finishRecap}
+          nextLabel={nextFirst ? `Next: ${nextFirst} ›` : "Finish ›"}
         />
         {renderModals()}
       </>
     );
   }
 
-  // ===== DARK END SCREEN (#2E121F) =====
+  // ===== #End: Solid #351503, white divided card with green Call circles, white CTA =====
   if (stage === "end") {
-    const nextWhen = activeCircle
-      ? formatRecapShort(activeCircle.recap_day, activeCircle.recap_time)
-      : "Sunday, 6 pm";
-
     return (
-      <div className="fixed inset-0 z-40 flex justify-center bg-desktop-bg/85">
-        <div className="flex min-h-dvh w-full max-w-[390px] flex-col justify-between gap-6 overflow-y-auto bg-dark px-5 pt-10 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-white">
-          <div className="space-y-6">
-            <div className="space-y-2 text-center animate-pitaara-slide-in">
-              <h1 className="font-title text-[28px] font-bold leading-[1.2] tracking-[-0.02em] text-white">
-                {t.thatsEveryonesWeek}
+      <div className="fixed inset-0 z-40 flex justify-center bg-black/40">
+        <div className="pitaara-dark-solid flex min-h-dvh w-full max-w-[390px] flex-col overflow-y-auto text-white">
+          <main className="flex min-h-0 flex-1 flex-col justify-center gap-[28px] px-5 pt-6 pb-3">
+            <div className="text-center">
+              <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-white">
+                That’s everyone’s week
               </h1>
-              <p className="text-[15px] text-dark-muted">
-                {t.heardSomethingMore}
+              <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
+                Which one do you want to hear more about?
               </p>
             </div>
 
-            <div className="divide-y divide-line overflow-hidden rounded-[20px] bg-surface text-ink">
-              {groups.map((group) => {
+            <div className="pitaara-card overflow-hidden">
+              {groups.map((group, idx) => {
                 const telHref = sanitizeTelHref(group.sender.phone);
                 const first = group.posts[0];
                 const snippet = deriveShortTeaserTitle(
@@ -449,57 +570,55 @@ export function RecapClient({
                 return (
                   <div
                     key={group.sender.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3.5"
+                    className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                      idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                    }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <AvatarCircle
-                        name={group.sender.name}
-                        photoUrl={group.sender.photo_url}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate font-title text-[15px] font-bold text-ink">
-                          {group.sender.name}
-                        </p>
-                        <p className="truncate text-xs text-muted">{snippet}</p>
+                    <AvatarCircle
+                      name={group.sender.name}
+                      photoUrl={group.sender.photo_url}
+                    />
+                    <div className="min-w-0 flex-1 leading-[1.45]">
+                      <div className="truncate font-semibold text-[#1F1A1D]">
+                        {group.sender.name}
+                      </div>
+                      <div className="truncate text-[13px] text-[#554D52]">
+                        {snippet}
                       </div>
                     </div>
                     {telHref ? (
                       <a
                         href={telHref}
-                        aria-label={`${t.call} ${group.sender.name}`}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-soft text-green transition-opacity hover:opacity-85"
+                        aria-label={`Call ${group.sender.name}`}
+                        className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
                       >
-                        <PhoneIcon className="h-4 w-4" />
+                        <PhoneIcon className="h-[18px] w-[18px]" />
                       </a>
                     ) : (
-                      <span className="rounded-[10px] bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-subtle">
-                        {t.noPhone}
+                      <span className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-[#F3EEE9] text-[#9A9195]">
+                        <PhoneIcon className="h-[18px] w-[18px]" />
                       </span>
                     )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </main>
 
-          <div className="space-y-3 pt-2">
-            <p className="text-center text-xs font-medium text-dark-muted">
-              {t.nextPitaaraOpens(nextWhen)}
-            </p>
+          <div className="flex flex-none flex-col gap-[10px] px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
             <BigButton
-              variant="amber"
+              variant="whiteDark"
               onClick={() => {
                 setReplyTarget(null);
                 setRecordOpen(true);
               }}
             >
-              {t.addMomentNextWeek}
+              Add a moment for next week
             </BigButton>
-            <Link
-              href="/home"
-              className="flex h-10 w-full items-center justify-center text-sm font-semibold text-dark-muted hover:text-white"
-            >
-              {t.backToHome}
+            <Link href="/home" className="block">
+              <BigButton variant="ghost" className="text-white">
+                Back to Home
+              </BigButton>
             </Link>
           </div>
           {renderModals()}
@@ -508,72 +627,62 @@ export function RecapClient({
     );
   }
 
-  // ===== BOX OVERVIEW (#FAF8F4 light) =====
+  // ===== #Box =====
   return (
-    <div className="space-y-6 animate-pitaara-slide-in">
-      <header className="space-y-3 pt-1">
-        <h1 className="font-title text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
-          {t.pitaaraTitle}
+    <div className="flex min-h-[calc(100dvh-6rem)] flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
+          Pitaara
         </h1>
-
         {circles.length > 0 ? (
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
-            <button
-              type="button"
-              onClick={() => setSelectedCircleId("")}
-              className={`shrink-0 cursor-pointer rounded-[12px] px-3.5 py-2 text-xs font-bold transition-colors ${
-                selectedCircleId === ""
-                  ? "bg-ink text-white"
-                  : "border border-line bg-surface text-muted hover:text-ink"
-              }`}
-            >
-              All circles
-            </button>
+          <select
+            aria-label="Choose circle"
+            value={selectedCircleId}
+            onChange={(e) => setSelectedCircleId(e.target.value)}
+            className="max-w-[160px] cursor-pointer truncate border-0 bg-transparent text-right text-[13px] font-medium text-[#554D52]"
+          >
+            <option value="">All circles</option>
             {circles.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedCircleId(c.id)}
-                className={`shrink-0 cursor-pointer rounded-[12px] px-3.5 py-2 text-xs font-bold transition-colors ${
-                  selectedCircleId === c.id
-                    ? "bg-plum text-white"
-                    : "border border-line bg-surface text-muted hover:text-ink"
-                }`}
-              >
+              <option key={c.id} value={c.id}>
                 {c.name || c.type}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         ) : null}
       </header>
 
       {error ? <Message tone="error">{error}</Message> : null}
 
-      {/* Real logo in cream frame + honest count + teaser parchis */}
-      <div className="flex flex-col items-center gap-5 py-2 text-center">
-        <PitaaraLogoMark size="lg" />
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-5 pt-1 pb-3">
+        <div className="flex justify-center">
+          <PitaaraLogoMark size="box" wiggle />
+        </div>
 
-        <div>
-          <h2 className="font-title text-[28px] font-bold leading-[1.2] tracking-[-0.025em] text-ink">
+        <div className="text-center">
+          <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
             {totalWaiting > 0
               ? `${totalWaiting} ${totalWaiting === 1 ? "parchi" : "parchis"} inside`
               : totalOpenedMoments > 0
               ? `${totalOpenedMoments} ${totalOpenedMoments === 1 ? "parchi" : "parchis"} ready`
-              : lang === "hi"
-              ? "पिटारा अभी खाली है"
               : "The box is empty"}
-          </h2>
-          <p className="mt-1.5 text-[14px] text-muted">
+          </h1>
+          <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
             {activeCircle
               ? totalWaiting > 0
-                ? `Sealed until ${formatRecapShort(activeCircle.recap_day, activeCircle.recap_time)}`
-                : t.opensLabel(formatRecapShort(activeCircle.recap_day, activeCircle.recap_time))
+                ? `Sealed until ${formatRecapShort(
+                    activeCircle.recap_day,
+                    activeCircle.recap_time
+                  )}`
+                : `Opens ${formatRecapShort(
+                    activeCircle.recap_day,
+                    activeCircle.recap_time
+                  )}`
               : t.noRecapYet}
           </p>
         </div>
 
         {boxParchis.length > 0 ? (
-          <div className="flex items-stretch justify-center gap-2 py-2">
+          <div className="flex flex-none justify-center gap-[4px] py-[6px]">
             {boxParchis.map((p, idx) => (
               <Parchi
                 key={p.key}
@@ -594,10 +703,9 @@ export function RecapClient({
             ))}
           </div>
         ) : null}
-      </div>
+      </main>
 
-      {/* Single primary action + secondary */}
-      <div className="space-y-2.5">
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-4">
         <BigButton
           variant="primary"
           onClick={() => {
@@ -609,20 +717,25 @@ export function RecapClient({
             }
           }}
         >
-          {groups.length > 0 && totalWaiting === 0 ? t.tapToOpen : t.addMoment}
+          {groups.length > 0 && totalWaiting === 0 ? "Open the Pitaara" : "Add a moment"}
         </BigButton>
 
         {activeCircle && activeCircle.is_creator && totalWaiting > 0 ? (
           <BigButton
-            variant="secondary"
+            variant="ghost"
             disabled={openingDemo}
             onClick={() => void handleOpenNowDemo()}
+            className="text-[#1F1A1D]"
           >
-            {openingDemo ? t.opening : t.openNowDemo}
+            {openingDemo ? "Opening…" : "Open now (demo)"}
           </BigButton>
         ) : groups.length > 0 ? (
-          <BigButton variant="secondary" onClick={() => setStage("opening")}>
-            {t.seeTheRecap}
+          <BigButton
+            variant="ghost"
+            onClick={() => setStage("inside")}
+            className="text-[#1F1A1D]"
+          >
+            See this week
           </BigButton>
         ) : null}
       </div>

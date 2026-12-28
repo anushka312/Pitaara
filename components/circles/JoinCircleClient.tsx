@@ -40,10 +40,10 @@ export function JoinCircleClient({ inviteCode }: { inviteCode: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {error ? <Message tone="error">{error}</Message> : null}
       <BigButton onClick={handleJoin} disabled={joining}>
-        {joining ? "Joining..." : "Join circle"}
+        {joining ? "Joining…" : "Join family"}
       </BigButton>
     </div>
   );

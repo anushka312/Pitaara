@@ -2,147 +2,224 @@
 @import "./theme.css";
 
 @theme inline {
-  /* Core palette utilities */
   --color-bg: var(--pitaara-bg);
-  --color-desktop-bg: var(--pitaara-desktop-bg);
-  --color-surface: var(--pitaara-surface);
-  --color-surface-muted: var(--pitaara-surface-muted);
-  --color-dark: var(--pitaara-dark);
-  --color-dark-surface: var(--pitaara-dark-surface);
-  --color-dark-line: var(--pitaara-dark-line);
-  --color-dark-muted: var(--pitaara-dark-muted);
-
   --color-cream: var(--pitaara-cream);
-  --color-plum: var(--pitaara-plum);
-  --color-plum-hover: var(--pitaara-plum-hover);
-  --color-plum-soft: var(--pitaara-plum-soft);
-  --color-marigold: var(--pitaara-marigold);
-  --color-marigold-soft: var(--pitaara-marigold-soft);
-  --color-peach: var(--pitaara-peach);
-  --color-coral: var(--pitaara-coral);
-  --color-olive: var(--pitaara-olive);
-  --color-green: var(--pitaara-green);
-  --color-orange: var(--pitaara-orange);
-  --color-hot-pink: var(--pitaara-hot-pink);
-  --color-pink: var(--pitaara-pink);
-  --color-sage: var(--pitaara-sage);
-  --color-bubble-you: var(--pitaara-bubble-you);
-  --color-sand: var(--pitaara-photo-placeholder);
-  --color-nav-bg: var(--pitaara-nav-bg);
+  --color-surface: var(--pitaara-white);
+  --color-surface-muted: var(--pitaara-toggle-track);
   --color-ink: var(--pitaara-ink);
   --color-muted: var(--pitaara-muted);
   --color-subtle: var(--pitaara-subtle);
-  --color-line: var(--pitaara-line);
-  --color-line-strong: var(--pitaara-line-strong);
+  --color-dark: var(--pitaara-dark);
+  --color-dark-close: var(--pitaara-dark-close);
+  --color-dark-muted: var(--pitaara-dark-muted);
+  --color-dark-ring: var(--pitaara-dark-ring);
 
   --color-primary: var(--pitaara-primary);
-  --color-primary-hover: var(--pitaara-primary-hover);
-  --color-primary-soft: var(--pitaara-primary-soft);
-  --color-on-primary: var(--pitaara-on-primary);
+  --color-primary-hover: var(--pitaara-plum-hover);
+  --color-primary-soft: var(--pitaara-plum-soft);
+  --color-on-primary: var(--pitaara-white);
+  --color-plum: var(--pitaara-primary);
+  --color-plum-hover: var(--pitaara-plum-hover);
+  --color-plum-soft: var(--pitaara-plum-soft);
 
-  --color-accent: var(--pitaara-accent);
-  --color-accent-soft: var(--pitaara-accent-soft);
+  --color-marigold: var(--pitaara-marigold);
+  --color-marigold-ink: var(--pitaara-marigold-ink);
+  --color-banner: var(--pitaara-banner-bg);
+  --color-banner-border: var(--pitaara-banner-border);
+  --color-highlight: var(--pitaara-highlight);
 
+  --color-line: var(--pitaara-line);
+  --color-card-border: var(--pitaara-card-border);
+  --color-input-border: var(--pitaara-input-border);
+  --color-line-strong: var(--pitaara-input-border);
+  --color-slot: var(--pitaara-slot);
+  --color-play-bg: var(--pitaara-play-bg);
+  --color-bubble-play-bg: var(--pitaara-bubble-play-bg);
+
+  --color-call-bg: var(--pitaara-call-bg);
+  --color-call-ink: var(--pitaara-call-ink);
+  --color-green: var(--pitaara-call-ink);
   --color-success: var(--pitaara-success);
   --color-success-soft: var(--pitaara-success-soft);
   --color-danger: var(--pitaara-danger);
   --color-danger-soft: var(--pitaara-danger-soft);
+  --color-accent: var(--pitaara-marigold);
+  --color-accent-soft: var(--pitaara-banner-bg);
+  --color-peach: var(--pitaara-peach);
+  --color-sage: var(--pitaara-sage);
+  --color-sand: var(--pitaara-slot);
   --color-focus: var(--pitaara-focus);
 
-  /* Typography: Bricolage Grotesque (headings) + Mukta (body, Hindi) */
-  --font-title: var(--font-bricolage), "Bricolage Grotesque", var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-bricolage), "Bricolage Grotesque", var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-bricolage), "Bricolage Grotesque", var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-title: var(--font-bricolage), "Bricolage Grotesque", var(--font-baloo-2), "Baloo 2", sans-serif;
+  --font-heading: var(--font-bricolage), "Bricolage Grotesque", var(--font-baloo-2), "Baloo 2", sans-serif;
+  --font-sans: var(--font-figtree), "Figtree", var(--font-noto-devanagari), "Noto Sans Devanagari", sans-serif;
+  --font-parchi: var(--font-kalam), "Kalam", cursive;
 }
 
 @layer base {
   html {
-    background-color: var(--pitaara-desktop-bg);
+    background-color: #dddddd;
     color: var(--pitaara-ink);
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: var(--pitaara-desktop-bg);
+    margin: 0;
+    background-color: #dddddd;
     color: var(--pitaara-ink);
     font-family: var(--font-sans);
+    font-size: 15px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
-  *:focus-visible {
-    outline: 2px solid var(--pitaara-focus);
-    outline-offset: 2px;
+  h1,
+  .d {
+    font-family: var(--font-title) !important;
+    letter-spacing: -0.02em !important;
   }
 
+  button,
   input,
   textarea,
-  select,
-  button {
-    font-family: inherit;
+  select {
+    font-family: var(--font-sans);
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  a:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
   }
 }
 
-/* Flat calm card — radius 20px, crisp line border */
+/* Exact light wash from mockup's final <style> block */
+.pitaara-shell {
+  background: linear-gradient(180deg, #ffd29a 0%, #ffe9cc 260px, #fffaf3 520px);
+  color: #1f1a1d;
+}
+
+/* Dark screen gradients from mockup */
+.pitaara-dark-wash {
+  background: linear-gradient(180deg, #8a3a0c 0%, #351503 75%);
+  color: #ffffff;
+}
+
+.pitaara-dark-solid {
+  background: #351503;
+  color: #ffffff;
+}
+
+/* Exact chunky pressable primary button */
+.pitaara-btn-primary {
+  background: linear-gradient(100deg, #b8430a, #c75000);
+  border: 0;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 0 #7a2c00;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.pitaara-btn-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #7a2c00;
+}
+
+/* Exact cards, inputs, toggles, section dots */
 .pitaara-card {
-  background-color: var(--pitaara-surface);
-  border: 1px solid var(--pitaara-line);
-  border-radius: 20px;
-  box-shadow: var(--pitaara-shadow-card);
-}
-
-.pitaara-card-interactive {
-  background-color: var(--pitaara-surface);
-  border: 1px solid var(--pitaara-line);
-  border-radius: 20px;
-  box-shadow: var(--pitaara-shadow-card);
-  transition: transform 0.18s ease, border-color 0.18s ease;
-}
-
-.pitaara-card-interactive:hover {
-  border-color: var(--pitaara-line-strong);
-}
-
-.pitaara-card-interactive:active {
-  transform: scale(0.985);
+  background: #ffffff;
+  color: #1f1a1d;
+  border: 1px solid #fadcc2;
+  border-radius: 18px;
+  box-shadow: 0 8px 20px -14px #b8430a;
 }
 
 .pitaara-input {
-  background-color: var(--pitaara-white);
-  border: 1.5px solid var(--pitaara-line-strong);
-  border-radius: 14px;
-  color: var(--pitaara-ink);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.pitaara-input::placeholder {
-  color: var(--pitaara-subtle);
+  width: 100%;
+  background: #ffffff;
+  border: 2px solid #f3d9c4;
+  border-radius: 12px;
+  color: #1f1a1d;
+  font-size: 16px;
 }
 
 .pitaara-input:focus {
-  outline: none;
-  border-color: var(--pitaara-plum);
-  box-shadow: 0 0 0 3px rgba(142, 29, 85, 0.12);
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
 }
 
-/* Signature Parchi slip — one large rounded corner, flat solid fill */
+.pitaara-textarea {
+  width: 100%;
+  background: #ffffff;
+  border: 2px solid #f3d9c4;
+  border-radius: 14px;
+  color: #1f1a1d;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.pitaara-section-bar {
+  display: inline-block;
+  width: 8px;
+  height: 18px;
+  border-radius: 3px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  background: linear-gradient(#ffc22e, #ff5c8a);
+}
+
+/* Exact Home hero card */
+.pitaara-hero-card {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 2px) 0 0 / 18px 18px,
+    linear-gradient(135deg, #9e3600, #d95d00);
+  color: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 14px 26px -14px #b8430a;
+}
+
+/* Exact Logo frame on Welcome/Login */
+.pitaara-logo-frame {
+  background: #fefaca;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 0 0 5px #ffffff, 0 18px 34px -16px #b8430a;
+}
+
+.pitaara-logo-box {
+  background: #fefaca;
+  border-radius: 28px;
+  overflow: hidden;
+}
+
+/* Exact Parchi handwritten slip */
 .parchi-slip {
   border-radius: 6px 26px 6px 6px;
-  box-shadow: var(--pitaara-shadow-parchi);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  box-shadow: 0 8px 18px -10px rgba(40, 5, 25, 0.55);
+  transition: translate 0.2s;
 }
 
 .parchi-slip:hover {
-  transform: translateY(-4px) rotate(0deg);
+  translate: 0 -8px;
 }
 
-.parchi-perspective {
-  perspective: 900px;
+.parchi-handwriting {
+  font-family: var(--font-kalam), "Kalam", cursive !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  line-height: 1.15;
+  letter-spacing: 0 !important;
 }
 
-.parchi-flip-in {
-  animation: parchi-flip 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* Exact bottom navigation floating purple mic ring */
+.pitaara-nav-mic {
+  background: linear-gradient(135deg, #6c3bea, #9b4dff);
+  border: 4px solid #ffffff;
+  margin-top: -30px;
+  animation: pitaara-ring 2.4s infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -153,122 +230,62 @@
   scrollbar-width: none;
 }
 
-/* Subtle motion keyframes (no confetti, no doodles) */
-@keyframes pitaara-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pitaara-bar-grow {
-  from {
-    transform: scaleY(0.08);
-    opacity: 0.4;
-  }
-  to {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-@keyframes pitaara-logo-open {
+/* Exact keyframes from pitaara-ui_(1).html */
+@keyframes pitaara-ring {
   0% {
-    transform: scale(0.84);
-    opacity: 0.85;
+    box-shadow: 0 0 0 0 rgba(255, 79, 135, 0.55);
   }
-  55% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes parchi-fly-out {
-  0% {
-    opacity: 0;
-    transform: translateY(42px) scale(0.72) rotate(0deg);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(-6px) scale(1.02) rotate(var(--parchi-rot, 0deg));
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1) rotate(var(--parchi-rot, 0deg));
-  }
-}
-
-@keyframes parchi-flip {
-  0% {
-    opacity: 0.5;
-    transform: rotateY(-78deg) scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: rotateY(0deg) scale(1);
+  70%, 100% {
+    box-shadow: 0 0 0 14px rgba(255, 79, 135, 0);
   }
 }
 
 @keyframes pitaara-wave {
-  0%, 100% {
-    transform: scaleY(0.32);
-  }
   50% {
-    transform: scaleY(1);
+    transform: scaleY(0.45);
   }
 }
 
-@keyframes pitaara-sheet-up {
-  from {
-    transform: translateY(100%);
+@keyframes pitaara-wiggle {
+  0%, 80%, 100% {
+    rotate: 0deg;
   }
-  to {
-    transform: translateY(0);
+  85% {
+    rotate: -4deg;
   }
-}
-
-.animate-pitaara-slide-in {
-  animation: pitaara-slide-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-pitaara-bar-grow {
-  transform-origin: bottom;
-  animation: pitaara-bar-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-pitaara-logo-open {
-  animation: pitaara-logo-open 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-parchi-fly-out {
-  animation: parchi-fly-out 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  90% {
+    rotate: 4deg;
+  }
+  95% {
+    rotate: -2deg;
+  }
 }
 
 .animate-pitaara-wave {
-  transform-origin: center;
-  animation: pitaara-wave 0.9s ease-in-out infinite;
+  animation: pitaara-wave 1s ease-in-out infinite;
 }
 
-.animate-pitaara-sheet-up {
-  animation: pitaara-sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+.animate-pitaara-wiggle {
+  animation: pitaara-wiggle 3.5s infinite;
 }
 
-/* Strictly respect reduced motion */
+/* Record colourful bars exact rule */
+.pitaara-rec-bar {
+  animation: pitaara-wave 1s ease-in-out infinite;
+  background: #ff8fc3;
+}
+.pitaara-rec-bar:nth-child(3n) {
+  animation-delay: -0.3s;
+  background: #ffc22e;
+}
+.pitaara-rec-bar:nth-child(3n + 1) {
+  animation-delay: -0.6s;
+  background: #7cc4ff;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  * {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -4,15 +4,11 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, useEffect, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
-import {
-  ChevronLeftIcon,
-  ImageIcon,
-  MicIcon,
-  RefreshIcon,
-} from "@/components/Icons";
+import { ChevronLeftIcon, RefreshIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { RecordModal } from "@/components/record/RecordModal";
+import { formatTimer } from "@/lib/format";
 import {
   blobToDataUrl,
   loadPendingDraft,
@@ -20,6 +16,9 @@ import {
   type PendingMomentDraft,
 } from "@/lib/recorder";
 
+/**
+ * Exact Review / Check your moment screen from pitaara-ui_(1).html.
+ */
 export function CheckMomentClient() {
   const router = useRouter();
   const { t } = useI18n();
@@ -86,82 +85,82 @@ export function CheckMomentClient() {
   }
 
   if (!hydrated) {
-    return <p className="py-16 text-center text-sm font-medium text-muted">{t.loading}</p>;
+    return <p className="py-16 text-center text-[14px] text-[#554D52]">{t.loading}</p>;
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-6 animate-pitaara-slide-in">
-      <div className="space-y-4">
-        <header className="flex items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-line-strong"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="font-title text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
-              {t.checkTitle}
-            </h1>
-            <p className="text-[13px] text-muted">{t.checkSubtitle}</p>
-          </div>
-        </header>
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </button>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          Check your moment
+        </h1>
+      </header>
 
+      <main className="flex min-h-0 flex-1 flex-col gap-[14px] pt-1 pb-3">
         {error ? <Message tone="error">{error}</Message> : null}
 
-        {draft?.audioDataUrl ? (
-          <div className="pitaara-card flex items-center justify-between gap-3 p-4">
-            <AudioPlayer
-              src={draft.audioDataUrl}
-              label={t.yourVoice}
-              fallbackDuration={draft.durationSeconds}
-            />
+        <div className="pitaara-card overflow-hidden">
+          <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
+            <div className="flex-1 leading-[1.45]">
+              <div className="font-semibold text-[#1F1A1D]">Your voice</div>
+              <div className="text-[13px] tabular-nums text-[#554D52]">
+                {draft?.audioDataUrl
+                  ? formatTimer(draft.durationSeconds || 0)
+                  : "Text note"}
+              </div>
+            </div>
+            {draft?.audioDataUrl ? (
+              <AudioPlayer
+                src={draft.audioDataUrl}
+                variant="iconOnly"
+                tone="soft"
+                label="recording"
+                fallbackDuration={draft.durationSeconds}
+              />
+            ) : null}
             <button
               type="button"
               onClick={() => setRedoOpen(true)}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[14px] border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted"
+              aria-label="Record again"
+              className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D]"
             >
-              <RefreshIcon className="h-3.5 w-3.5" />
-              <span>{t.redo}</span>
+              <RefreshIcon className="h-[18px] w-[18px]" />
             </button>
           </div>
-        ) : (
-          <div className="pitaara-card flex items-center justify-between gap-3 p-4">
-            <p className="text-xs font-medium text-muted">{t.noDraftError}</p>
-            <button
-              type="button"
-              onClick={() => setRedoOpen(true)}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[14px] bg-plum px-3.5 text-xs font-bold text-white"
-            >
-              <MicIcon className="h-3.5 w-3.5" />
-              <span>{t.navMic}</span>
-            </button>
-          </div>
-        )}
-
-        <div className="pitaara-card space-y-2 p-4">
-          <label htmlFor="check-transcript" className="block text-[13px] font-bold text-ink">
-            {t.transcriptLabel}
-          </label>
-          <textarea
-            id="check-transcript"
-            rows={5}
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            placeholder={t.transcriptPlaceholder}
-            className="pitaara-input w-full resize-none p-3.5 text-[15px] leading-relaxed"
-          />
         </div>
 
+        <label className="flex flex-col gap-[6px] text-[13px] font-bold text-[#554D52]">
+          What we heard
+          <textarea
+            value={transcript}
+            onChange={(e) => setTranscript(e.target.value)}
+            placeholder="Write or fix your message here…"
+            className="pitaara-textarea h-[120px] resize-none p-[14px]"
+          />
+        </label>
+
+        {draft?.replyToText ? (
+          <div className="rounded-[14px] border border-[#F0D48A] bg-[#FFF3C9] px-3.5 py-3 text-[13px] text-[#1F1A1D]">
+            <span className="font-bold">Replying to: </span>
+            {draft.replyToText}
+          </div>
+        ) : null}
+
         {photoDataUrl ? (
-          <div className="pitaara-card relative overflow-hidden">
+          <div className="relative overflow-hidden rounded-[18px] bg-[#E7DFD6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={photoDataUrl}
               alt="Moment preview"
-              className="max-h-60 w-full object-cover"
+              className="max-h-[200px] w-full object-cover"
             />
             <button
               type="button"
@@ -169,15 +168,14 @@ export function CheckMomentClient() {
                 setPhotoDataUrl(null);
                 setPhotoFilename(null);
               }}
-              className="absolute top-3 right-3 cursor-pointer rounded-[12px] bg-surface px-3 py-1.5 text-xs font-bold text-ink border border-line"
+              className="absolute top-3 right-3 cursor-pointer rounded-[10px] border border-[#F1E6D6] bg-white px-3 py-1 text-[12px] font-semibold text-[#1F1A1D]"
             >
-              {t.removePhoto}
+              Remove
             </button>
           </div>
         ) : (
-          <label className="flex min-h-[112px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-line-strong bg-surface px-4 text-center transition-colors hover:bg-surface-muted">
-            <ImageIcon className="h-5 w-5 text-muted" />
-            <span className="text-sm font-semibold text-ink">{t.addPhotoOptional}</span>
+          <label className="flex min-h-[130px] flex-1 cursor-pointer items-center justify-center rounded-[18px] bg-[#E7DFD6] text-[15px] font-medium text-[#554D52]">
+            + Add a photo
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -186,14 +184,14 @@ export function CheckMomentClient() {
             />
           </label>
         )}
-      </div>
+      </main>
 
-      <div className="space-y-2.5 pt-2">
-        <BigButton variant="primary" onClick={() => proceed("recap")}>
-          {t.putInPitaara}
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <BigButton variant="primary" onClick={() => proceed("now")}>
+          Send to someone
         </BigButton>
-        <BigButton variant="secondary" onClick={() => proceed("now")}>
-          {t.sendToSomeone}
+        <BigButton variant="secondary" onClick={() => proceed("recap")}>
+          Put in Pitaara
         </BigButton>
       </div>
 

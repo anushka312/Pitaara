@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { BigButton } from "@/components/BigButton";
-import { CameraIcon, GlobeIcon } from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 
 const LANGUAGE_OPTIONS = [
-  { code: "en-IN", label: "English (India)" },
-  { code: "hi-IN", label: "Hindi · हिंदी" },
+  { code: "en-IN", label: "English" },
+  { code: "hi-IN", label: "हिन्दी (Hindi)" },
   { code: "bn-IN", label: "Bengali · বাংলা" },
   { code: "gu-IN", label: "Gujarati · ગુજરાતી" },
   { code: "kn-IN", label: "Kannada · ಕನ್ನಡ" },
@@ -21,6 +24,10 @@ const LANGUAGE_OPTIONS = [
   { code: "te-IN", label: "Telugu · తెలుగు" },
 ];
 
+/**
+ * Exact Onboarding / Your profile screen from pitaara-ui_(1).html:
+ * 88px circular photo slot, Name, Username, 2-col Age + Phone, Language & Gender toggles, Continue button.
+ */
 export function OnboardingForm({
   defaultName = "",
   nextPath,
@@ -33,7 +40,7 @@ export function OnboardingForm({
   const [name, setName] = useState(defaultName);
   const [username, setUsername] = useState("");
   const [age, setAge] = useState("");
-  const [gender, setGender] = useState("");
+  const [gender, setGender] = useState("Female");
   const [phone, setPhone] = useState("");
   const [language, setLanguage] = useState("en-IN");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -87,33 +94,34 @@ export function OnboardingForm({
     }
   }
 
+  const quickLang = language === "hi-IN" ? "hi-IN" : "en-IN";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 animate-pitaara-slide-in">
-      <header className="space-y-1">
-        <h1 className="font-title text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
-          {t.aboutYouTitle}
+    <form onSubmit={handleSubmit} className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <Link
+          href="/login"
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-white text-[#1F1A1D]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </Link>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          Your profile
         </h1>
-        <p className="text-sm text-muted">
-          Set up your profile so family &amp; friends know it&apos;s you.
-        </p>
       </header>
 
-      {error ? <Message tone="error">{error}</Message> : null}
+      <main className="flex min-h-0 flex-1 flex-col gap-[12px] pt-1 pb-4">
+        {error ? <Message tone="error">{error}</Message> : null}
 
-      <div className="pitaara-card space-y-4 p-5">
-        <div className="flex flex-col items-center gap-2 pb-1">
-          <label className="relative cursor-pointer">
-            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-dashed border-line-strong bg-bg text-muted">
-              {photoPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoPreview} alt="Preview" className="h-full w-full object-cover" />
-              ) : (
-                <CameraIcon className="h-7 w-7" />
-              )}
-            </div>
-            <span className="absolute right-0 bottom-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-plum text-white">
-              <CameraIcon className="h-3.5 w-3.5" />
-            </span>
+        <div className="flex justify-center">
+          <label className="flex h-[88px] w-[88px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#E7DFD6] text-center text-[13px] font-medium text-[#554D52]">
+            {photoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoPreview} alt="Preview" className="h-full w-full object-cover" />
+            ) : (
+              "Add photo"
+            )}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -121,118 +129,85 @@ export function OnboardingForm({
               className="sr-only"
             />
           </label>
-          <span className="text-xs font-semibold text-muted">
-            {photoPreview ? t.changePhoto : t.addPhotoOptional}
-          </span>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="onb-name" className="block text-[13px] font-bold text-ink">
-            {t.name}
-          </label>
+        <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+          {t.name}
           <input
-            id="onb-name"
             type="text"
             required
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Anushka"
-            className="pitaara-input h-12 w-full px-4 text-[15px]"
+            placeholder="Anushka"
+            className="pitaara-input h-[50px] px-[14px]"
           />
-        </div>
+        </label>
 
-        <div className="space-y-1.5">
-          <label htmlFor="onb-username" className="block text-[13px] font-bold text-ink">
-            {t.username}
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[15px] font-semibold text-subtle">
-              @
-            </span>
-            <input
-              id="onb-username"
-              type="text"
-              required
-              minLength={3}
-              maxLength={30}
-              pattern="[a-z0-9_]{3,30}"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              placeholder="anushka_k"
-              className="pitaara-input h-12 w-full pr-4 pl-8 text-[15px]"
-            />
-          </div>
-          <p className="text-xs text-subtle">{t.usernameHint}</p>
-        </div>
+        <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+          {t.username}
+          <input
+            type="text"
+            required
+            minLength={3}
+            maxLength={30}
+            pattern="[a-z0-9_]{3,30}"
+            value={username}
+            onChange={(e) => setUsername(e.target.value.toLowerCase())}
+            placeholder="anushka"
+            className="pitaara-input h-[50px] px-[14px]"
+          />
+        </label>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="onb-age" className="block text-[13px] font-bold text-ink">
-              {t.age}
-            </label>
+        <div className="grid grid-cols-2 gap-[10px]">
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            Age (optional)
             <input
-              id="onb-age"
               type="number"
               min={1}
               max={120}
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              placeholder="25"
-              className="pitaara-input h-11 w-full px-3.5 text-[15px]"
+              placeholder=""
+              className="pitaara-input h-[50px] px-[14px]"
             />
-          </div>
+          </label>
 
-          <div className="space-y-1.5">
-            <label htmlFor="onb-gender" className="block text-[13px] font-bold text-ink">
-              {t.gender}
-            </label>
-            <select
-              id="onb-gender"
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-              className="pitaara-input h-11 w-full px-3 text-[15px]"
-            >
-              <option value="">Optional</option>
-              <option value="Female">Female</option>
-              <option value="Male">Male</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            Phone
+            <input
+              type="tel"
+              maxLength={25}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder=""
+              className="pitaara-input h-[50px] px-[14px]"
+            />
+          </label>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="onb-phone" className="block text-[13px] font-bold text-ink">
-            {t.phone}
-          </label>
-          <input
-            id="onb-phone"
-            type="tel"
-            maxLength={25}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+91 98765 43210"
-            className="pitaara-input h-12 w-full px-4 text-[15px]"
+        <div className="flex flex-col gap-[6px]">
+          <SectionHeader title="Language" />
+          <SegmentedToggle
+            ariaLabel="Preferred language"
+            value={quickLang}
+            onChange={(next) => {
+              setLanguage(next);
+              setLang(next);
+            }}
+            options={[
+              { value: "en-IN", label: "English" },
+              { value: "hi-IN", label: "हिन्दी" },
+            ]}
           />
-          <p className="text-xs text-subtle">{t.phoneHint}</p>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="onb-language"
-            className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
-          >
-            <GlobeIcon className="h-3.5 w-3.5 text-muted" />
-            <span>{t.preferredLanguage}</span>
-          </label>
           <select
-            id="onb-language"
+            aria-label="More languages"
             value={language}
             onChange={(e) => {
               setLanguage(e.target.value);
               setLang(e.target.value);
             }}
-            className="pitaara-input h-12 w-full px-4 text-[15px]"
+            className="pitaara-input h-[46px] px-3.5 text-[14px]"
           >
             {LANGUAGE_OPTIONS.map((opt) => (
               <option key={opt.code} value={opt.code}>
@@ -241,11 +216,27 @@ export function OnboardingForm({
             ))}
           </select>
         </div>
-      </div>
 
-      <BigButton type="submit" disabled={saving} variant="primary">
-        {saving ? t.saving : t.saveAndContinue}
-      </BigButton>
+        <div className="flex flex-col gap-[6px]">
+          <SectionHeader title="Gender" />
+          <SegmentedToggle
+            ariaLabel="Gender"
+            value={gender}
+            onChange={setGender}
+            options={[
+              { value: "Female", label: "Female" },
+              { value: "Male", label: "Male" },
+              { value: "Other", label: "Other" },
+            ]}
+          />
+        </div>
+      </main>
+
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <BigButton type="submit" disabled={saving} variant="primary">
+          {saving ? t.saving : "Continue"}
+        </BigButton>
+      </div>
     </form>
   );
 }

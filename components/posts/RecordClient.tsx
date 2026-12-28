@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { Loading } from "@/components/Loading";
 import { Message } from "@/components/Message";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import type { CircleType, PostDelivery } from "@/lib/types";
 
 interface JoinedCircleOption {
@@ -123,22 +124,19 @@ export function RecordClient() {
     }
   }
 
-  if (loadingCircles) return <Loading label="Loading your circles..." />;
+  if (loadingCircles) return <Loading label="Loading your circles…" />;
 
   return (
-    <form onSubmit={handleSaveDraft} className="pitaara-card space-y-4 p-5">
+    <form onSubmit={handleSaveDraft} className="pitaara-card flex flex-col gap-4 p-5">
       {error ? <Message tone="error">{error}</Message> : null}
       {notice ? <Message tone="success">{notice}</Message> : null}
 
-      <div className="space-y-1.5">
-        <label htmlFor="rec-circle" className="block text-[13px] font-bold text-ink">
-          Circle or chat
-        </label>
+      <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+        Circle or chat
         <select
-          id="rec-circle"
           value={circleId}
           onChange={(e) => setCircleId(e.target.value)}
-          className="pitaara-input h-12 w-full px-4 text-sm font-medium"
+          className="pitaara-input h-[50px] px-[14px] text-[15px]"
         >
           {circles.map((c) => (
             <option key={c.id} value={c.id}>
@@ -146,76 +144,60 @@ export function RecordClient() {
             </option>
           ))}
         </select>
-      </div>
+      </label>
 
-      <div className="space-y-2">
-        <label htmlFor="rec-audio" className="block text-[13px] font-bold text-ink">
-          Voice clip <span className="font-normal text-muted">(max 30s, 10 MB)</span>
-        </label>
+      <div className="flex flex-col gap-2">
+        <span className="text-[13px] font-semibold text-[#1F1A1D]">
+          Voice clip <span className="font-normal text-[#554D52]">(max 30s, 10 MB)</span>
+        </span>
         <input
-          id="rec-audio"
           type="file"
           accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.webm,.flac,.aac"
           onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-[12px] file:border-0 file:bg-plum-soft file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-plum"
+          className="block w-full text-[13px] text-[#554D52] file:mr-3 file:cursor-pointer file:rounded-[10px] file:border-0 file:bg-[#FFE6CF] file:px-3.5 file:py-2 file:text-[13px] file:font-bold file:text-[#B8430A]"
         />
         {audioFile ? (
           <BigButton variant="secondary" disabled={transcribing} onClick={handleTranscribe}>
-            {transcribing ? "Transcribing..." : "Transcribe with Sarvam"}
+            {transcribing ? "Writing it simply…" : "Transcribe with Sarvam"}
           </BigButton>
         ) : null}
       </div>
 
-      <div className="space-y-1.5">
-        <label htmlFor="rec-text" className="block text-[13px] font-bold text-ink">
-          Message / transcript
-        </label>
+      <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+        Message / transcript
         <textarea
-          id="rec-text"
           rows={4}
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
-          placeholder="Transcript appears here, or write a moment..."
-          className="pitaara-input w-full px-4 py-3 text-sm"
+          placeholder="Transcript appears here, or write a moment…"
+          className="pitaara-textarea resize-none p-[14px]"
         />
-      </div>
+      </label>
 
-      <div className="space-y-1.5">
-        <label htmlFor="rec-photo" className="block text-[13px] font-bold text-ink">
-          Photo <span className="font-normal text-muted">(optional, max 5 MB)</span>
-        </label>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-[#1F1A1D]">
+          Photo <span className="font-normal text-[#554D52]">(optional, max 5 MB)</span>
+        </span>
         <input
-          id="rec-photo"
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
           onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-[12px] file:border-0 file:bg-surface-muted file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-ink"
+          className="block w-full text-[13px] text-[#554D52] file:mr-3 file:cursor-pointer file:rounded-[10px] file:border-0 file:bg-[#FBE3D6] file:px-3.5 file:py-2 file:text-[13px] file:font-bold file:text-[#1F1A1D]"
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
-        <button
-          type="button"
-          onClick={() => setDelivery("now")}
-          className={`min-h-[42px] cursor-pointer rounded-[12px] text-xs font-bold transition-colors ${
-            delivery === "now" ? "bg-surface text-ink" : "text-muted"
-          }`}
-        >
-          Send now
-        </button>
-        <button
-          type="button"
-          onClick={() => setDelivery("recap")}
-          className={`min-h-[42px] cursor-pointer rounded-[12px] text-xs font-bold transition-colors ${
-            delivery === "recap" ? "bg-marigold text-ink" : "text-muted"
-          }`}
-        >
-          Weekly box
-        </button>
-      </div>
+      <SegmentedToggle
+        ariaLabel="Delivery mode"
+        value={delivery}
+        onChange={setDelivery}
+        options={[
+          { value: "now", label: "Send now" },
+          { value: "recap", label: "Weekly box" },
+        ]}
+      />
 
       <BigButton type="submit" disabled={saving || circles.length === 0}>
-        {saving ? "Saving draft..." : "Save draft"}
+        {saving ? "Saving draft…" : "Save draft"}
       </BigButton>
     </form>
   );

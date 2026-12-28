@@ -4,13 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BigButton } from "@/components/BigButton";
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  SearchIcon,
-} from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import { languageLabel } from "@/lib/format";
 import {
@@ -37,6 +35,9 @@ interface CircleItem {
   members: CircleMemberItem[];
 }
 
+/**
+ * Exact SendTo screen from pitaara-ui_(1).html with native #B8430A accent checkboxes and SectionHeader bars.
+ */
 export function SendToClient({
   myUserId,
   initialMode = "now",
@@ -138,7 +139,7 @@ export function SendToClient({
       );
       return match?.label ?? "";
     }
-    return `${selectedIds.length}`;
+    return `${selectedIds.length} chats`;
   }, [selectedIds, directCircles, groupCircles]);
 
   async function handleSend() {
@@ -180,7 +181,10 @@ export function SendToClient({
         if (photoFile) formData.append("photo", photoFile);
 
         const createRes = await fetch("/api/posts", { method: "POST", body: formData });
-        const createData = (await createRes.json()) as { post?: { id: string }; error?: string };
+        const createData = (await createRes.json()) as {
+          post?: { id: string };
+          error?: string;
+        };
         if (!createRes.ok || !createData.post) {
           throw new Error(createData.error ?? t.errorGeneric);
         }
@@ -196,7 +200,9 @@ export function SendToClient({
 
       clearPendingDraft();
       if (delivery === "recap") {
-        router.push(selectedIds.length === 1 ? `/recap?circle_id=${selectedIds[0]}` : "/recap");
+        router.push(
+          selectedIds.length === 1 ? `/recap?circle_id=${selectedIds[0]}` : "/recap"
+        );
       } else if (selectedIds.length === 1) {
         router.push(`/chat/${selectedIds[0]}`);
       } else {
@@ -211,167 +217,146 @@ export function SendToClient({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] flex-col justify-between gap-5 animate-pitaara-slide-in">
-      <div className="space-y-4">
-        <header className="flex items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            aria-label={t.back}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-line-strong"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="font-title text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
-              {t.sendToTitle}
-            </h1>
-            <p className="text-[13px] text-muted">{t.sendToSubtitle}</p>
-          </div>
-        </header>
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" />
+        </button>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          Send to
+        </h1>
+      </header>
 
-        {/* Flat segmented delivery toggle */}
-        <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
-          <button
-            type="button"
-            onClick={() => setDelivery("now")}
-            className={`min-h-[42px] cursor-pointer rounded-[12px] px-2 text-xs font-bold transition-colors ${
-              delivery === "now" ? "bg-surface text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.sendNowOption}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDelivery("recap")}
-            className={`min-h-[42px] cursor-pointer rounded-[12px] px-2 text-xs font-bold transition-colors ${
-              delivery === "recap" ? "bg-marigold text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.putInPitaara}
-          </button>
-        </div>
+      <main className="flex min-h-0 flex-1 flex-col gap-[12px] pt-1 pb-3">
+        <SegmentedToggle
+          ariaLabel="Delivery mode"
+          value={delivery}
+          onChange={setDelivery}
+          options={[
+            { value: "now", label: "Send now" },
+            { value: "recap", label: "Put in Pitaara" },
+          ]}
+        />
 
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-subtle" />
+        <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+          Search people or groups
           <input
-            type="search"
+            type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="pitaara-input h-12 w-full pr-4 pl-11 text-[15px]"
+            placeholder=""
+            className="pitaara-input h-[50px] px-[14px]"
           />
-        </div>
+        </label>
 
         {error ? <Message tone="error">{error}</Message> : null}
 
         {loading ? (
-          <p className="py-10 text-center text-sm font-medium text-muted">{t.loading}</p>
+          <p className="py-10 text-center text-[14px] text-[#554D52]">{t.loading}</p>
         ) : circles.length === 0 ? (
-          <div className="pitaara-card space-y-3 p-6 text-center">
-            <p className="text-sm font-medium text-muted">{t.noFriendsYet}</p>
+          <div className="pitaara-card space-y-3 p-5 text-center">
+            <p className="text-[14px] text-[#554D52]">{t.noFriendsYet}</p>
             <Link href="/people" className="block">
-              <BigButton>{t.peopleTitle}</BigButton>
+              <BigButton>People</BigButton>
             </Link>
           </div>
         ) : filteredFriends.length === 0 && filteredGroups.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">{t.noMatches}</p>
+          <p className="py-8 text-center text-[14px] text-[#554D52]">{t.noMatches}</p>
         ) : (
-          <div className="space-y-5">
+          <div className="flex flex-col gap-[12px]">
             {filteredFriends.length > 0 ? (
-              <section className="space-y-2">
-                <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.08em] text-muted">
-                  {t.friends}
-                </h2>
-                <div className="pitaara-card divide-y divide-line overflow-hidden">
-                  {filteredFriends.map((friend) => {
+              <>
+                <SectionHeader title="People" />
+                <div className="pitaara-card overflow-hidden">
+                  {filteredFriends.map((friend, idx) => {
                     const checked = selectedIds.includes(friend.id);
                     return (
-                      <button
+                      <label
                         key={friend.id}
-                        type="button"
-                        onClick={() => toggleSelect(friend.id)}
-                        className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
-                          checked ? "bg-plum-soft/60" : "hover:bg-bg"
+                        className={`flex min-h-[68px] cursor-pointer items-center gap-3 px-[14px] ${
+                          idx > 0 ? "border-t border-[#F1E6D6]" : ""
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <AvatarCircle name={friend.label} photoUrl={friend.photoUrl} />
-                          <div className="min-w-0">
-                            <p className="truncate font-title text-[15px] font-bold text-ink">
-                              {friend.label}
-                            </p>
-                            <p className="truncate text-xs text-muted">{friend.sublabel}</p>
+                        <AvatarCircle name={friend.label} photoUrl={friend.photoUrl} />
+                        <div className="min-w-0 flex-1 leading-[1.45]">
+                          <div className="truncate font-semibold text-[#1F1A1D]">
+                            {friend.label}
+                          </div>
+                          <div className="truncate text-[13px] text-[#554D52]">
+                            {friend.sublabel}
                           </div>
                         </div>
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                            checked
-                              ? "border-plum bg-plum text-white"
-                              : "border-line-strong bg-surface"
-                          }`}
-                        >
-                          {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
-                        </span>
-                      </button>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSelect(friend.id)}
+                          aria-label={friend.label}
+                          className="h-[22px] w-[22px] shrink-0 accent-[#B8430A]"
+                        />
+                      </label>
                     );
                   })}
                 </div>
-              </section>
+              </>
             ) : null}
 
             {filteredGroups.length > 0 ? (
-              <section className="space-y-2">
-                <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.08em] text-muted">
-                  {t.groups}
-                </h2>
-                <div className="pitaara-card divide-y divide-line overflow-hidden">
-                  {filteredGroups.map((group) => {
+              <>
+                <SectionHeader title="Groups" />
+                <div className="pitaara-card overflow-hidden">
+                  {filteredGroups.map((group, idx) => {
                     const checked = selectedIds.includes(group.id);
                     return (
-                      <button
+                      <label
                         key={group.id}
-                        type="button"
-                        onClick={() => toggleSelect(group.id)}
-                        className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
-                          checked ? "bg-plum-soft/60" : "hover:bg-bg"
+                        className={`flex min-h-[68px] cursor-pointer items-center gap-3 px-[14px] ${
+                          idx > 0 ? "border-t border-[#F1E6D6]" : ""
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <AvatarCircle name={group.label} />
-                          <div className="min-w-0">
-                            <p className="truncate font-title text-[15px] font-bold text-ink">
-                              {group.label}
-                            </p>
-                            <p className="truncate text-xs text-muted">{group.sublabel}</p>
+                        <AvatarCircle name={group.label} />
+                        <div className="min-w-0 flex-1 leading-[1.45]">
+                          <div className="truncate font-semibold text-[#1F1A1D]">
+                            {group.label}
+                          </div>
+                          <div className="truncate text-[13px] text-[#554D52]">
+                            {group.sublabel}
                           </div>
                         </div>
-                        <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                            checked
-                              ? "border-plum bg-plum text-white"
-                              : "border-line-strong bg-surface"
-                          }`}
-                        >
-                          {checked ? <CheckIcon className="h-3.5 w-3.5" /> : null}
-                        </span>
-                      </button>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSelect(group.id)}
+                          aria-label={group.label}
+                          className="h-[22px] w-[22px] shrink-0 accent-[#B8430A]"
+                        />
+                      </label>
                     );
                   })}
                 </div>
-              </section>
+              </>
             ) : null}
           </div>
         )}
-      </div>
+      </main>
 
-      <div className="pt-2">
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <BigButton
-          variant={delivery === "recap" ? "amber" : "primary"}
+          variant="primary"
           disabled={sending || selectedIds.length === 0 || !draft}
           onClick={handleSend}
         >
-          {sending ? t.sending : t.sendBtn(selectedLabel)}
+          {sending
+            ? "Sending…"
+            : selectedLabel
+            ? delivery === "recap"
+              ? `Put in ${selectedLabel}`
+              : `Send to ${selectedLabel}`
+            : "Send"}
         </BigButton>
       </div>
     </div>
