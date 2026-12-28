@@ -8,30 +8,14 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
+import { avatarColorClass } from "@/lib/format";
+import { UI_LANGUAGES, getUiLanguageMeta } from "@/lib/i18n";
 import type { UserProfile } from "@/lib/types";
 
-const LANGUAGE_OPTIONS = [
-  { code: "en-IN", label: "English" },
-  { code: "hi-IN", label: "हिन्दी (Hindi)" },
-  { code: "bn-IN", label: "Bengali · বাংলা" },
-  { code: "gu-IN", label: "Gujarati · ગુજરાતી" },
-  { code: "kn-IN", label: "Kannada · ಕನ್ನಡ" },
-  { code: "ml-IN", label: "Malayalam · മലയാളം" },
-  { code: "mr-IN", label: "Marathi · मराठी" },
-  { code: "od-IN", label: "Odia · ଓଡ଼ିଆ" },
-  { code: "pa-IN", label: "Punjabi · ਪੰਜਾਬੀ" },
-  { code: "ta-IN", label: "Tamil · தமிழ்" },
-  { code: "te-IN", label: "Telugu · తెలుగు" },
-];
-
 /**
- * Exact Settings screen from pitaara-ui_(1).html:
- * - Profile row ("Edit name, photo and phone ›") opening real inline PATCH /api/me form
- * - Language SegmentedToggle (#FBE3D6 / #351503)
- * - Grouped card: Saved moments ›, App states ›, Log out ›
- * Only exposes real /api/me-backed fields (no unbacked toggles).
+ * Exact Settings screen from pitaara-ui_(1).html, upgraded so Language opens
+ * the dedicated 11-language Sarvam translation page (/settings/language).
  */
 export function SettingsClient({
   email,
@@ -105,13 +89,13 @@ export function SettingsClient({
     }
   }
 
-  const quickLang: "en" | "hi" = lang === "hi" ? "hi" : "en";
+  const activeLangMeta = getUiLanguageMeta(lang || initialProfile.language);
 
   return (
     <div className="flex flex-col gap-[14px]">
       <header className="flex h-[72px] flex-none items-center gap-3">
         <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
-          Settings
+          {t.settingsTitle}
         </h1>
       </header>
 
@@ -129,7 +113,7 @@ export function SettingsClient({
           <div className="min-w-0 flex-1 leading-[1.45]">
             <div className="truncate font-semibold text-[#1F1A1D]">{name}</div>
             <div className="truncate text-[13px] text-[#554D52]">
-              Edit name, photo and phone
+              {t.editProfileSubtitle}
             </div>
           </div>
           <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
@@ -144,7 +128,7 @@ export function SettingsClient({
           >
             <div className="flex items-center gap-3">
               <label className="cursor-pointer rounded-[10px] border border-[#F1E6D6] bg-[#FFEBD9] px-3 py-2 text-[13px] font-semibold text-[#B8430A]">
-                Change photo
+                {t.changePhoto}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -159,7 +143,7 @@ export function SettingsClient({
             </div>
 
             <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
-              Name
+              {t.name}
               <input
                 type="text"
                 required
@@ -172,7 +156,7 @@ export function SettingsClient({
 
             <div className="grid grid-cols-2 gap-[10px]">
               <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
-                Phone
+                {t.phone}
                 <input
                   type="tel"
                   maxLength={25}
@@ -184,7 +168,7 @@ export function SettingsClient({
               </label>
 
               <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
-                Gender
+                {t.gender}
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
@@ -199,42 +183,56 @@ export function SettingsClient({
             </div>
 
             <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
-              Translation language
+              {t.preferredLanguage}
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 className="pitaara-input h-[50px] px-3"
               >
-                {LANGUAGE_OPTIONS.map((opt) => (
+                {UI_LANGUAGES.map((opt) => (
                   <option key={opt.code} value={opt.code}>
-                    {opt.label}
+                    {opt.nativeName} · {opt.englishName}
                   </option>
                 ))}
               </select>
             </label>
 
             <BigButton type="submit" disabled={saving}>
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? t.saving : t.saveChanges}
             </BigButton>
           </form>
         ) : null}
       </div>
 
-      {/* Language toggle */}
+      {/* Language selector link -> dedicated 11-language Sarvam page */}
       <div className="flex flex-col gap-[6px]">
-        <SectionHeader title="Language" />
-        <SegmentedToggle
-          ariaLabel="App language"
-          value={quickLang}
-          onChange={(next) => {
-            setLang(next);
-            setLanguage(next === "hi" ? "hi-IN" : "en-IN");
-          }}
-          options={[
-            { value: "en", label: "English" },
-            { value: "hi", label: "हिन्दी" },
-          ]}
-        />
+        <SectionHeader title={t.appLanguage} />
+        <div className="pitaara-card overflow-hidden">
+          <Link
+            href="/settings/language"
+            className="flex min-h-[68px] items-center gap-3 px-[14px]"
+          >
+            <span
+              className={`flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full text-[18px] font-bold ${avatarColorClass(
+                activeLangMeta.code
+              )}`}
+              aria-hidden="true"
+            >
+              {activeLangMeta.glyph}
+            </span>
+            <div className="min-w-0 flex-1 leading-[1.45]">
+              <div className="truncate font-semibold text-[#1F1A1D]">
+                {activeLangMeta.nativeName} · {activeLangMeta.englishName}
+              </div>
+              <div className="truncate text-[13px] text-[#554D52]">
+                {t.languageSubtitle}
+              </div>
+            </div>
+            <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+              ›
+            </span>
+          </Link>
+        </div>
       </div>
 
       {/* Grouped card */}
@@ -244,8 +242,8 @@ export function SettingsClient({
           className="flex min-h-[68px] items-center gap-3 px-[14px]"
         >
           <div className="flex-1 leading-[1.45]">
-            <div className="font-semibold text-[#1F1A1D]">Saved moments</div>
-            <div className="text-[13px] text-[#554D52]">Everything you kept</div>
+            <div className="font-semibold text-[#1F1A1D]">{t.savedMoments}</div>
+            <div className="text-[13px] text-[#554D52]">{t.everythingYouKept}</div>
           </div>
           <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
             ›
@@ -257,9 +255,9 @@ export function SettingsClient({
           className="flex min-h-[68px] items-center gap-3 border-t border-[#F1E6D6] px-[14px]"
         >
           <div className="flex-1 leading-[1.45]">
-            <div className="font-semibold text-[#1F1A1D]">App states</div>
+            <div className="font-semibold text-[#1F1A1D]">{t.appStates}</div>
             <div className="text-[13px] text-[#554D52]">
-              Loading, empty and error messages
+              {t.appStatesSubtitle}
             </div>
           </div>
           <span aria-hidden="true" className="text-[20px] text-[#9A9195]">

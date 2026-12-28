@@ -589,3 +589,172 @@ export async function synthesizeSpeech({
     speaker: chosenSpeaker,
   };
 }
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1)) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface TranslateUiStringsResult {
+  strings: Record<string, string>;
+  model: string;
+  usedFallback: boolean;
+}
+
+/**
+ * Translates a flat UI string dictionary into one of the 11 supported Sarvam languages.
+ * Uses sarvam-105b JSON mode first, falling back to mayura:v1 batched translation if needed.
+ * Auth/credit/bad-input errors (400/402/403) and missing SARVAM_API_KEY are surfaced directly.
+ */
+export async function translateUiStrings({
+  strings,
+  targetLanguage,
+}: {
+  strings: Record<string, string>;
+  targetLanguage: SarvamTtsLanguage;
+}): Promise<TranslateUiStringsResult> {
+  if (!SUPPORTED_TTS_LANGUAGES.includes(targetLanguage)) {
+    throw new SarvamApiError(
+      `Unsupported target language "${targetLanguage}".`,
+      400
+    );
+  }
+
+  // Ensure API key exists before attempting LLM or fallback
+  getSarvamApiKey();
+
+  const keys = Object.keys(strings);
+  const targetLabel = LANGUAGE_LABELS[targetLanguage] ?? targetLanguage;
+
+  try {
+    const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/v2/chat/completions`, {
+      method: "POST",
+      headers: createSarvamHeaders(),
+      body: JSON.stringify({
+        model: SARVAM_LLM_MODEL,
+        messages: [
+          {
+            role: "system",
+            content: [
+              `You localize mobile app UI labels from English into warm, natural, concise ${targetLabel} (${targetLanguage}).`,
+              "Return ONLY a valid JSON object with the exact same keys as the input JSON.",
+              "Rules:",
+              "1. Keep every JSON key identical and unchanged.",
+              "2. Keep placeholders like {n}, {when}, {target}, {name}, {i}, {total}, {lang} intact verbatim.",
+              "3. Keep proper names like Google, Chrome, Safari, iPhone, Sarvam, Sarvam AI unchanged.",
+              "4. Keep UI button labels short and natural for a mobile screen.",
+              "5. Output ONLY raw JSON — no markdown, commentary, or explanations.",
+            ].join("\n"),
+          },
+          {
+            role: "user",
+            content: JSON.stringify(strings),
+          },
+        ],
+        reasoning_effort: null,
+        temperature: 0.2,
+        max_tokens: 4096,
+      }),
+    });
+
+    if (!response.ok) {
+      const { message, requestId } = parseErrorBody(await response.text());
+      throw friendlySarvamError(response.status, message, requestId);
+    }
+
+    const data = (await response.json()) as {
+      model?: string;
+      choices?: Array<{ message?: { content?: string | null } }>;
+    };
+
+    const rawContent = data.choices?.[0]?.message?.content ?? "";
+    const parsed = extractJsonObject(rawContent);
+    if (!parsed) {
+      throw new SarvamApiError("Sarvam returned invalid JSON for UI translation.", 502);
+    }
+
+    const result: Record<string, string> = {};
+    for (const key of keys) {
+      const val = parsed[key];
+      result[key] =
+        typeof val === "string" && val.trim().length > 0 ? val.trim() : strings[key];
+    }
+
+    return {
+      strings: result,
+      model: data.model ?? SARVAM_LLM_MODEL,
+      usedFallback: false,
+    };
+  } catch (error) {
+    if (
+      error instanceof SarvamApiError &&
+      (error.status === 400 ||
+        error.status === 402 ||
+        error.status === 403 ||
+        error.message.includes("SARVAM_API_KEY"))
+    ) {
+      throw error;
+    }
+
+    const reason =
+      error instanceof Error ? error.message : "Primary sarvam-105b UI translation failed.";
+    console.warn("sarvam-105b UI translation failed, falling back to mayura:v1:", reason);
+
+    // Fallback: batch lines cleanly under mayura:v1's 1000-char limit
+    const result: Record<string, string> = { ...strings };
+    const batches: Array<Array<[string, string]>> = [];
+    let currentBatch: Array<[string, string]> = [];
+    let currentLen = 0;
+
+    for (const key of keys) {
+      const val = strings[key].replace(/\n+/g, " ");
+      const addLen = val.length + 1;
+      if (currentBatch.length > 0 && currentLen + addLen > 850) {
+        batches.push(currentBatch);
+        currentBatch = [];
+        currentLen = 0;
+      }
+      currentBatch.push([key, val]);
+      currentLen += addLen;
+    }
+    if (currentBatch.length > 0) batches.push(currentBatch);
+
+    for (const batch of batches) {
+      const joined = batch.map(([, val]) => val).join("\n");
+      const translated = await translateWithMayura({
+        text: joined,
+        targetLanguage,
+        sourceLanguage: "en-IN",
+        style: "warm",
+      });
+      const lines = translated.text.split("\n").map((line) => line.trim());
+      if (lines.length === batch.length) {
+        batch.forEach(([key, orig], idx) => {
+          result[key] = lines[idx] || orig;
+        });
+      }
+    }
+
+    return {
+      strings: result,
+      model: SARVAM_TRANSLATE_FALLBACK_MODEL,
+      usedFallback: true,
+    };
+  }
+}
+

@@ -37,7 +37,7 @@ export function RecordModal({
   replyTo?: { postId: string; circleId: string; text?: string | null } | null;
 }) {
   const router = useRouter();
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [status, setStatus] = useState<
     "idle" | "recording" | "transcribing" | "error"
   >("idle");
@@ -384,12 +384,10 @@ export function RecordModal({
                 id="record-modal-title"
                 className="m-0 text-[28px] font-extrabold leading-[1.25] text-white"
               >
-                {lang === "hi"
-                  ? "आज की क्या ख़ास बात थी?"
-                  : "What made today, today?"}
+                {t.whatMadeToday}
               </h1>
               <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
-                {lang === "hi" ? "किसी भी भाषा में बोलें" : "Speak in any language"}
+                {t.speakInAnyLanguage}
               </p>
             </div>
 
@@ -429,7 +427,7 @@ export function RecordModal({
                   }}
                   className="absolute top-2 right-2 cursor-pointer rounded-[10px] bg-[#351503] px-2.5 py-1 text-[12px] font-semibold text-white"
                 >
-                  Remove
+                  {t.removePhoto}
                 </button>
               </div>
             ) : null}
@@ -450,7 +448,7 @@ export function RecordModal({
                   onClick={startRecording}
                   className="mt-1 cursor-pointer rounded-[10px] bg-[#FFC22E] px-3.5 py-1.5 text-[13px] font-bold text-[#2A0B1E]"
                 >
-                  Retry
+                  {t.tryAgain}
                 </button>
               </div>
             ) : null}
@@ -477,7 +475,7 @@ export function RecordModal({
               onClick={handleTypeInstead}
               className="min-h-[52px] cursor-pointer rounded-[14px] border-0 bg-transparent px-5 text-[15px] font-semibold text-white"
             >
-              Type instead
+              {t.typeInstead}
             </button>
 
             <div className="flex items-center justify-center gap-4 text-[12px] text-[#E3C4D4]">

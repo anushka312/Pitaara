@@ -27,7 +27,7 @@ export function BottomNav({
     { href: "/people", label: t.navPeople, Icon: UsersIcon },
   ];
   const rightTabs = [
-    { href: "/recap", label: "Recap", Icon: GiftBoxIcon },
+    { href: "/recap", label: t.navRecap, Icon: GiftBoxIcon },
     { href: "/settings", label: t.navSettings, Icon: SettingsIcon },
   ];
 

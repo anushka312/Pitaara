@@ -9,6 +9,7 @@ import { AvatarCircle } from "@/components/PitaaraArt";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import { sanitizeTelHref, splitIntoSentences } from "@/lib/format";
+import { getUiLanguageMeta } from "@/lib/i18n";
 
 export interface MomentPlayerPost {
   id: string;
@@ -77,7 +78,7 @@ export function MomentPlayer({
   onNext: () => void;
   nextLabel: string;
 }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const [mode, setMode] = useState<"translated" | "original" | "slower">(
     isTranslated ? "translated" : "original"
   );
@@ -85,6 +86,7 @@ export function MomentPlayer({
   const post = posts[postIndex] ?? posts[0];
   const telHref = sanitizeTelHref(senderPhone);
   const firstName = senderName.split(/\s+/)[0] || senderName;
+  const activeLangMeta = getUiLanguageMeta(lang);
 
   const sentences = useMemo(
     () => (activeText ? splitIntoSentences(activeText) : []),
@@ -201,10 +203,10 @@ export function MomentPlayer({
           options={[
             {
               value: "translated",
-              label: translating ? "…" : lang === "hi" ? "Hindi" : "English",
+              label: translating ? "…" : activeLangMeta.nativeName,
             },
-            { value: "original", label: "Original" },
-            { value: "slower", label: "Slower" },
+            { value: "original", label: t.original },
+            { value: "slower", label: t.slower },
           ]}
         />
       </main>
@@ -212,15 +214,15 @@ export function MomentPlayer({
       <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <div className="grid grid-cols-2 gap-[10px]">
           <BigButton variant="secondary" onClick={onReply}>
-            Reply
+            {t.reply}
           </BigButton>
           {telHref ? (
             <a href={telHref} className="block">
-              <BigButton variant="primary">Call {firstName}</BigButton>
+              <BigButton variant="primary">{t.callName(firstName)}</BigButton>
             </a>
           ) : (
             <BigButton variant="primary" disabled>
-              Call {firstName}
+              {t.callName(firstName)}
             </BigButton>
           )}
         </div>
