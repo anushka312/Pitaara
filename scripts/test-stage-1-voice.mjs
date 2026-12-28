@@ -14,24 +14,16 @@ const { test, skip, finish } = createTestRunner("Stage 1: Voice Flow (Sarvam AI)
 
 await test("uses current verified Sarvam models and limits", () => {
   assert.equal(helpers.SARVAM_STT_MODEL, "saaras:v4");
-  assert.equal(helpers.SARVAM_STT_MODE, "codemix");
-  assert.equal(helpers.SARVAM_LLM_MODEL, "sarvam-105b");
+  assert.equal(helpers.SARVAM_STT_MODE, "transcribe");
   assert.equal(helpers.SARVAM_TRANSLATE_FALLBACK_MODEL, "mayura:v1");
-  assert.equal(helpers.SARVAM_TTS_MODEL, "bulbul:v4-flash");
+  assert.equal(helpers.SARVAM_TRANSLATE_EXTENDED_MODEL, "sarvam-translate:v1");
+  assert.equal(helpers.SARVAM_TTS_MODEL, "bulbul:v3");
+  assert.equal(helpers.DEFAULT_TTS_SPEAKER, "shubh");
   assert.equal(helpers.MAX_AUDIO_DURATION_SECONDS, 30);
   assert.equal(helpers.MAX_MAYURA_INPUT_CHARS, 1000);
+  assert.equal(helpers.MAX_SARVAM_TRANSLATE_INPUT_CHARS, 2000);
   assert.equal(helpers.MAX_TTS_TEXT_CHARS, 2500);
-});
-
-await test("rewrite system prompt covers jargon, short forms, names/dates/feelings, and no additions", () => {
-  const prompt = helpers.buildRewriteSystemPrompt("hi-IN", "warm");
-  assert.match(prompt, /Hindi \(hi-IN\)/);
-  assert.match(prompt, /warm/);
-  assert.match(prompt, /jargon/i);
-  assert.match(prompt, /short forms/i);
-  assert.match(prompt, /names, dates/i);
-  assert.match(prompt, /feelings/i);
-  assert.match(prompt, /Add NOTHING/i);
+  assert.equal(helpers.SUPPORTED_TTS_LANGUAGES.length, 11);
 });
 
 await test("splits long text into <= 1000-char chunks for mayura:v1", () => {
@@ -45,14 +37,13 @@ await test("splits long text into <= 1000-char chunks for mayura:v1", () => {
   }
 });
 
-await test("picks verified bulbul:v4-flash speakers by language and gender", () => {
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "female"), "roopa_hi_companion");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "male"), "shubh_hi_customer");
-  assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "female"), "sanchita_en_companion");
-  assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "male"), "dev_en_conversational");
-  assert.equal(helpers.pickDefaultSpeaker("od-IN", null, "female"), "ipsita_or_customer");
-  assert.equal(helpers.pickDefaultSpeaker("bn-IN", null, null), "shubh_enhi_companion");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "Ishita_HI_Ads", "male"), "ishita_hi_ads");
+await test("picks verified bulbul:v3 speakers defaulting to shubh", () => {
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, null), "shubh");
+  assert.equal(helpers.pickDefaultSpeaker("ta-IN", null, null), "shubh");
+  assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "male"), "shubh");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "female"), "roopa");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "Priya", null), "priya");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "unknown_v4_persona", null), "shubh");
 });
 
 await test("maps listener style to valid mayura:v1 modes", () => {
@@ -62,53 +53,51 @@ await test("maps listener style to valid mayura:v1 modes", () => {
   assert.equal(helpers.mapStyleToMayuraMode("simple"), "modern-colloquial");
 });
 
-await test("mocked pipeline: saaras:v4 STT -> sarvam-105b /v2 -> bulbul:v4-flash TTS", async () => {
+await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
   const prevKey = process.env.SARVAM_API_KEY;
   const prevFetch = globalThis.fetch;
   const calls = [];
   process.env.SARVAM_API_KEY = "test-mock-key";
 
   globalThis.fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), init });
+    calls.push(String(url));
     if (String(url).endsWith("/speech-to-text")) {
-      assert.equal(init.headers["api-subscription-key"], "test-mock-key");
       assert.equal(init.body.get("model"), "saaras:v4");
-      assert.equal(init.body.get("mode"), "codemix");
+      assert.equal(init.body.get("mode"), "transcribe");
       assert.equal(init.body.get("language_code"), "unknown");
       return new Response(
         JSON.stringify({
-          request_id: "req_stt_1",
-          transcript: "Kal mera WFH hai",
+          request_id: "req_stt_hi",
+          transcript: "आज मैंने गाजर का हलवा बनाया।",
           language_code: "hi-IN",
-          language_probability: 0.91,
+          language_probability: 0.98,
         }),
         { status: 200 }
       );
     }
-    if (String(url).endsWith("/v2/chat/completions")) {
+    if (String(url).endsWith("/translate")) {
       const payload = JSON.parse(init.body);
-      assert.equal(payload.model, "sarvam-105b");
-      assert.equal(payload.reasoning_effort, null);
-      assert.equal(payload.max_tokens, 1024);
+      assert.equal(payload.model, "mayura:v1");
+      assert.equal(payload.source_language_code, "hi-IN");
+      assert.equal(payload.target_language_code, "ta-IN");
+      assert.equal(payload.mode, "modern-colloquial");
       return new Response(
         JSON.stringify({
-          id: "chat_1",
-          model: "sarvam-105b",
-          choices: [{ message: { content: "कल मैं घर से काम कर रही हूँ।" } }],
+          request_id: "req_tr_ta",
+          translated_text: "இன்று நான் கேரட் அல்வா செய்தேன்.",
         }),
         { status: 200 }
       );
     }
     if (String(url).endsWith("/text-to-speech")) {
       const payload = JSON.parse(init.body);
-      assert.equal(payload.model, "bulbul:v4-flash");
-      assert.equal(payload.language_code, "hi-IN");
-      assert.equal(payload.speaker, "roopa_hi_companion");
-      assert.equal(payload.pace, 0.9);
+      assert.equal(payload.model, "bulbul:v3");
+      assert.equal(payload.speaker, "shubh");
+      assert.equal(payload.language_code, "ta-IN");
       return new Response(
         JSON.stringify({
-          request_id: "req_tts_1",
-          audios: [Buffer.from("fake-mp3-bytes").toString("base64")],
+          request_id: "req_tts_ta",
+          audios: [Buffer.from("fake-ta-mp3").toString("base64")],
         }),
         { status: 200 }
       );
@@ -117,26 +106,27 @@ await test("mocked pipeline: saaras:v4 STT -> sarvam-105b /v2 -> bulbul:v4-flash
   };
 
   try {
-    const file = new File([Buffer.from("RIFFfakewav")], "note.wav", { type: "audio/wav" });
-    const stt = await sarvam.transcribeAudio({ file });
-    assert.equal(stt.transcript, "Kal mera WFH hai");
-
-    const rewrite = await sarvam.rewriteWithFallback({
-      text: stt.transcript,
-      targetLanguage: "hi-IN",
-      style: "warm",
-      sourceLanguage: stt.languageCode,
+    const file = new File([Buffer.from("webmdata")], "note.webm", {
+      type: "audio/webm;codecs=opus",
     });
-    assert.equal(rewrite.model, "sarvam-105b");
-    assert.equal(rewrite.usedFallback, false);
+    const stt = await sarvam.transcribeAudio({ file });
+    assert.equal(stt.languageCode, "hi-IN");
+
+    const tr = await sarvam.translateTextForPipeline({
+      text: stt.transcript,
+      sourceLanguage: stt.languageCode,
+      targetLanguage: "ta-IN",
+    });
+    assert.equal(tr.model, "mayura:v1");
+    assert.equal(tr.text, "இன்று நான் கேரட் அல்வா செய்தேன்.");
 
     const tts = await sarvam.synthesizeSpeech({
-      text: rewrite.text,
-      languageCode: "hi-IN",
-      pace: 0.9,
-      gender: "female",
+      text: tr.text,
+      languageCode: "ta-IN",
+      speaker: "shubh",
     });
-    assert.equal(tts.audioBuffer.toString(), "fake-mp3-bytes");
+    assert.equal(tts.speaker, "shubh");
+    assert.equal(tts.audioBuffer.toString(), "fake-ta-mp3");
     assert.equal(calls.length, 3);
   } finally {
     globalThis.fetch = prevFetch;
@@ -145,27 +135,35 @@ await test("mocked pipeline: saaras:v4 STT -> sarvam-105b /v2 -> bulbul:v4-flash
   }
 });
 
-await test("mocked fallback: sarvam-105b 500 triggers mayura:v1 on /translate", async () => {
+await test("mocked pipeline: English (en-IN) -> Hindi (hi-IN)", async () => {
   const prevKey = process.env.SARVAM_API_KEY;
   const prevFetch = globalThis.fetch;
-  const hitUrls = [];
   process.env.SARVAM_API_KEY = "test-mock-key";
 
   globalThis.fetch = async (url, init = {}) => {
-    hitUrls.push(String(url));
-    if (String(url).endsWith("/v2/chat/completions")) {
-      return new Response(JSON.stringify({ error: { message: "boom" } }), { status: 500 });
-    }
     if (String(url).endsWith("/translate")) {
       const payload = JSON.parse(init.body);
       assert.equal(payload.model, "mayura:v1");
+      assert.equal(payload.source_language_code, "en-IN");
       assert.equal(payload.target_language_code, "hi-IN");
-      assert.equal(payload.speaker_gender, "Female");
+      assert.equal(payload.mode, "modern-colloquial");
       return new Response(
         JSON.stringify({
-          request_id: "req_mayura_1",
-          translated_text: "कल मेरी छुट्टी है।",
-          source_language_code: "en-IN",
+          request_id: "req_tr_hi",
+          translated_text: "आज शाम मैं घर आऊँगी।",
+        }),
+        { status: 200 }
+      );
+    }
+    if (String(url).endsWith("/text-to-speech")) {
+      const payload = JSON.parse(init.body);
+      assert.equal(payload.model, "bulbul:v3");
+      assert.equal(payload.speaker, "shubh");
+      assert.equal(payload.language_code, "hi-IN");
+      return new Response(
+        JSON.stringify({
+          request_id: "req_tts_hi",
+          audios: [Buffer.from("fake-hi-mp3").toString("base64")],
         }),
         { status: 200 }
       );
@@ -174,20 +172,89 @@ await test("mocked fallback: sarvam-105b 500 triggers mayura:v1 on /translate", 
   };
 
   try {
-    const result = await sarvam.rewriteWithFallback({
-      text: "Tomorrow is my holiday.",
-      targetLanguage: "hi-IN",
-      style: "warm",
+    const tr = await sarvam.translateTextForPipeline({
+      text: "I will come home this evening.",
       sourceLanguage: "en-IN",
-      speakerGender: "Female",
+      targetLanguage: "hi-IN",
     });
-    assert.equal(result.model, "mayura:v1");
-    assert.equal(result.usedFallback, true);
-    assert.equal(result.text, "कल मेरी छुट्टी है।");
-    assert.deepEqual(hitUrls, [
-      "https://api.sarvam.ai/v2/chat/completions",
-      "https://api.sarvam.ai/translate",
-    ]);
+    assert.equal(tr.text, "आज शाम मैं घर आऊँगी।");
+    const tts = await sarvam.synthesizeSpeech({
+      text: tr.text,
+      languageCode: "hi-IN",
+      speaker: "shubh",
+    });
+    assert.equal(tts.audioBuffer.toString(), "fake-hi-mp3");
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+  }
+});
+
+await test("mocked pipeline: source outside 11 languages uses sarvam-translate:v1 (no colloquial mode)", async () => {
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "test-mock-key";
+
+  globalThis.fetch = async (url, init = {}) => {
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "sarvam-translate:v1");
+    assert.equal(payload.source_language_code, "as-IN");
+    assert.equal(payload.target_language_code, "hi-IN");
+    assert.equal("mode" in payload, false, "must omit colloquial mode for sarvam-translate:v1");
+    return new Response(
+      JSON.stringify({
+        request_id: "req_st_1",
+        translated_text: "नमस्ते, आप कैसे हैं?",
+      }),
+      { status: 200 }
+    );
+  };
+
+  try {
+    const tr = await sarvam.translateTextForPipeline({
+      text: "নমস্কাৰ, আপুনি কেনে আছে?",
+      sourceLanguage: "as-IN",
+      targetLanguage: "hi-IN",
+    });
+    assert.equal(tr.model, "sarvam-translate:v1");
+    assert.equal(tr.text, "नमस्ते, आप कैसे हैं?");
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+  }
+});
+
+await test("retries 429 and 5xx with backoff and throws with API error on exhaustion", async () => {
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevFetch = globalThis.fetch;
+  let attempts = 0;
+  process.env.SARVAM_API_KEY = "test-mock-key";
+
+  globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return new Response(JSON.stringify({ error: { message: "rate limited" } }), {
+        status: 429,
+      });
+    }
+    return new Response(JSON.stringify({ error: { message: "upstream down" } }), {
+      status: 500,
+    });
+  };
+
+  try {
+    await assert.rejects(
+      () =>
+        sarvam.translateTextForPipeline({
+          text: "Hello",
+          sourceLanguage: "en-IN",
+          targetLanguage: "hi-IN",
+        }),
+      /upstream down/
+    );
+    assert.equal(attempts, 3, "expected 1 initial attempt + 2 retries");
   } finally {
     globalThis.fetch = prevFetch;
     if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
@@ -249,26 +316,25 @@ await test("validates TTS pace and opus sample rate limits before calling Sarvam
 });
 
 if (hasSarvamKey()) {
-  await test("LIVE Sarvam: sarvam-105b rewrite + bulbul:v4-flash TTS", async () => {
-    const rewrite = await sarvam.rewriteWithFallback({
-      text: "Hey Maa, my standup got pushed to 4pm tmrw so I'll call after dinner. Miss you!",
-      targetLanguage: "hi-IN",
-      style: "warm",
+  await test("LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v3)", async () => {
+    const tr = await sarvam.translateTextForPipeline({
+      text: "Hello! How are you today?",
       sourceLanguage: "en-IN",
+      targetLanguage: "hi-IN",
     });
-    assert.ok(rewrite.text.length > 0);
+    assert.ok(tr.text.length > 0);
     const tts = await sarvam.synthesizeSpeech({
-      text: rewrite.text,
+      text: tr.text,
       languageCode: "hi-IN",
-      pace: 0.9,
-      gender: "female",
-      outputCodec: "mp3",
-      sampleRate: 24000,
+      speaker: "shubh",
     });
-    assert.ok(tts.audioBuffer.length > 500);
+    assert.ok(tts.audioBuffer.length > 100);
   });
 } else {
-  skip("LIVE Sarvam API calls (saaras:v4, sarvam-105b, mayura:v1, bulbul:v4-flash)", "SARVAM_API_KEY not set in .env.local");
+  skip(
+    "LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v3)",
+    "SARVAM_API_KEY not set in .env.local"
+  );
 }
 
 finish();

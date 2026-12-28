@@ -1,0 +1,500 @@
+import "server-only";
+import {
+  DEFAULT_TTS_SPEAKER,
+  MAX_TTS_TEXT_CHARS,
+  type SarvamTtsLanguage,
+  isAllowedPipelineLanguage,
+  synthesizeSpeech,
+  transcribeAudio,
+  translateTextForPipeline,
+} from "@/lib/sarvam";
+import {
+  createSignedMediaUrl,
+  downloadPrivateFile,
+  uploadPrivateFile,
+} from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export interface VoicePipelineResult {
+  status: "ready" | "unavailable";
+  useOriginal: boolean;
+  cached: boolean;
+  targetLanguage: string;
+  detectedLanguage: string | null;
+  transcript: string | null;
+  translatedText: string | null;
+  audioPath: string | null;
+  audioUrl: string | null;
+  model: string | null;
+  speaker: string | null;
+  translationUnavailable: boolean;
+  failedStep?: "stt" | "translate" | "tts" | "storage" | null;
+  warning?: string | null;
+}
+
+function sanitizeKeySegment(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 32);
+}
+
+/**
+ * Safely updates translation_status / translation_error on public.posts.
+ * If the database hasn't been migrated with those columns yet, logs a hint
+ * without crashing the request or losing the message.
+ */
+export async function updatePostTranslationState(
+  admin: ReturnType<typeof createAdminClient>,
+  postId: string,
+  state: {
+    translation_status: "none" | "processing" | "ready" | "unavailable";
+    translation_error?: string | null;
+    original_text?: string | null;
+    original_language?: string | null;
+  }
+): Promise<void> {
+  const { error } = await admin.from("posts").update(state).eq("id", postId);
+  if (error) {
+    if (error.message.includes("translation_status") || error.message.includes("translation_error")) {
+      // Fall back to updating only original_text / original_language on older schemas.
+      const fallback: Record<string, unknown> = {};
+      if ("original_text" in state) fallback.original_text = state.original_text;
+      if ("original_language" in state) fallback.original_language = state.original_language;
+      if (Object.keys(fallback).length > 0) {
+        await admin.from("posts").update(fallback).eq("id", postId);
+      }
+      return;
+    }
+    console.warn(`[voice-pipeline] could not update post ${postId} state:`, error.message);
+  }
+}
+
+/**
+ * Server-side voice message translation pipeline:
+ * 1. STT (saaras:v4, mode: transcribe, language_code: unknown) if transcript/language missing.
+ * 2. Empty transcript or unknown language -> deliver original audio.
+ * 3. Receiver preferred language matches detected language -> deliver original audio and stop.
+ * 4. Check cache by (post_id, language).
+ * 5. Translate (mayura:v1 modern-colloquial <=1000 chars; sarvam-translate:v1 formal-only <=2000 chars
+ *    when sender speaks a language outside the 11 allowed languages).
+ * 6. TTS (bulbul:v3, speaker "shubh", language_code = receiver language, <=2500 chars), decode base64,
+ *    store playable MP3 in private Supabase Storage.
+ * 7. Mark post "ready". On any failure, log step + error body and deliver original audio with
+ *    "translation unavailable" so a message is never lost.
+ */
+export async function runVoiceTranslationPipeline({
+  postId,
+  targetLanguage,
+  pace = 1.0,
+  styleOverride,
+  speakerOverride,
+}: {
+  postId: string;
+  targetLanguage: string;
+  pace?: number;
+  styleOverride?: string | null;
+  speakerOverride?: string | null;
+}): Promise<VoicePipelineResult> {
+  const admin = createAdminClient();
+
+  const { data: post, error: postError } = await admin
+    .from("posts")
+    .select("*")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (postError || !post) {
+    throw new Error(postError?.message || "Post not found.");
+  }
+
+  const originalAudioPath = (post.audio_path as string | null) ?? null;
+  const originalAudioUrl = await createSignedMediaUrl(originalAudioPath);
+
+  if (!isAllowedPipelineLanguage(targetLanguage)) {
+    return {
+      status: "unavailable",
+      useOriginal: true,
+      cached: false,
+      targetLanguage,
+      detectedLanguage: (post.original_language as string | null) ?? null,
+      transcript: (post.original_text as string | null) ?? null,
+      translatedText: null,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: null,
+      speaker: null,
+      translationUnavailable: true,
+      failedStep: "translate",
+      warning: "translation unavailable",
+    };
+  }
+
+  const safeTarget = targetLanguage as SarvamTtsLanguage;
+  const normalizedPace =
+    Number.isFinite(pace) && pace >= 0.5 && pace <= 2.0
+      ? Number(pace.toFixed(2))
+      : 1.0;
+
+  let transcript =
+    typeof post.original_text === "string" ? post.original_text.trim() : "";
+  let detectedLanguage =
+    typeof post.original_language === "string" && post.original_language.trim()
+      ? post.original_language.trim()
+      : null;
+
+  // Step 2: Run STT on the server if we have audio and are missing transcript or detected language
+  if (
+    originalAudioPath &&
+    (!transcript || !detectedLanguage || detectedLanguage === "unknown")
+  ) {
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "processing",
+      translation_error: null,
+    });
+
+    const downloaded = await downloadPrivateFile(originalAudioPath);
+    if (downloaded.error || !downloaded.buffer) {
+      console.error(
+        `[voice-pipeline] step=storage post=${postId} error=${downloaded.error}`
+      );
+      await updatePostTranslationState(admin, postId, {
+        translation_status: "unavailable",
+        translation_error: "translation unavailable",
+      });
+      return {
+        status: "unavailable",
+        useOriginal: true,
+        cached: false,
+        targetLanguage: safeTarget,
+        detectedLanguage,
+        transcript: transcript || null,
+        translatedText: null,
+        audioPath: originalAudioPath,
+        audioUrl: originalAudioUrl,
+        model: null,
+        speaker: null,
+        translationUnavailable: true,
+        failedStep: "storage",
+        warning: "translation unavailable",
+      };
+    }
+
+    try {
+      const ext = originalAudioPath.split(".").pop()?.toLowerCase() || "webm";
+      const file = new File([new Uint8Array(downloaded.buffer)], `moment.${ext}`, {
+        type: downloaded.contentType || `audio/${ext}`,
+      });
+      const stt = await transcribeAudio({ file, languageCode: "unknown" });
+      if (!transcript && stt.transcript) {
+        transcript = stt.transcript;
+      }
+      if (stt.languageCode && stt.languageCode !== "unknown") {
+        detectedLanguage = stt.languageCode;
+      }
+      await updatePostTranslationState(admin, postId, {
+        translation_status: "processing",
+        original_text: transcript || null,
+        original_language: detectedLanguage || null,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[voice-pipeline] step=stt post=${postId} error=${msg}`);
+      await updatePostTranslationState(admin, postId, {
+        translation_status: "unavailable",
+        translation_error: "translation unavailable",
+      });
+      return {
+        status: "unavailable",
+        useOriginal: true,
+        cached: false,
+        targetLanguage: safeTarget,
+        detectedLanguage,
+        transcript: transcript || null,
+        translatedText: null,
+        audioPath: originalAudioPath,
+        audioUrl: originalAudioUrl,
+        model: null,
+        speaker: null,
+        translationUnavailable: true,
+        failedStep: "stt",
+        warning: "translation unavailable",
+      };
+    }
+  }
+
+  // Edge case: Empty transcript or unknown language -> deliver original audio and stop.
+  if (!transcript || !detectedLanguage || detectedLanguage === "unknown") {
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "ready",
+      translation_error: null,
+    });
+    return {
+      status: "ready",
+      useOriginal: true,
+      cached: false,
+      targetLanguage: safeTarget,
+      detectedLanguage,
+      transcript: transcript || null,
+      translatedText: null,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: null,
+      speaker: null,
+      translationUnavailable: false,
+      failedStep: null,
+      warning: null,
+    };
+  }
+
+  // Step 4: Receiver preferred language matches detected language -> deliver original audio and stop.
+  if (detectedLanguage.toLowerCase() === safeTarget.toLowerCase()) {
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "ready",
+      translation_error: null,
+    });
+    return {
+      status: "ready",
+      useOriginal: true,
+      cached: false,
+      targetLanguage: safeTarget,
+      detectedLanguage,
+      transcript,
+      translatedText: transcript,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: null,
+      speaker: null,
+      translationUnavailable: false,
+      failedStep: null,
+      warning: null,
+    };
+  }
+
+  // Cache check: look up by (post_id, language) — generate on demand if target language changed
+  const { data: cachedRows } = await admin
+    .from("translations")
+    .select("*")
+    .eq("post_id", postId)
+    .eq("language", safeTarget)
+    .order("speech_pace", { ascending: true })
+    .limit(5);
+
+  const cachedMatch =
+    (cachedRows ?? []).find(
+      (row) => Number(row.speech_pace ?? 1.0) === normalizedPace && row.text
+    ) ??
+    (cachedRows ?? []).find((row) => normalizedPace === 1.0 && row.text) ??
+    null;
+
+  if (cachedMatch && cachedMatch.text) {
+    const cachedAudioPath = (cachedMatch.audio_path as string | null) ?? null;
+    const cachedAudioUrl = await createSignedMediaUrl(cachedAudioPath);
+    if (cachedAudioUrl || !cachedAudioPath) {
+      await updatePostTranslationState(admin, postId, {
+        translation_status: "ready",
+        translation_error: null,
+      });
+      return {
+        status: "ready",
+        useOriginal: false,
+        cached: true,
+        targetLanguage: safeTarget,
+        detectedLanguage,
+        transcript,
+        translatedText: cachedMatch.text as string,
+        audioPath: cachedAudioPath,
+        audioUrl: cachedAudioUrl ?? originalAudioUrl,
+        model: null,
+        speaker: DEFAULT_TTS_SPEAKER,
+        translationUnavailable: false,
+        failedStep: null,
+        warning: null,
+      };
+    }
+  }
+
+  // Step 5: Translate via POST /translate (mayura:v1 modern-colloquial or sarvam-translate:v1 formal-only)
+  const effectiveStyle =
+    isAllowedPipelineLanguage(detectedLanguage)
+      ? styleOverride?.trim().toLowerCase() || "modern-colloquial"
+      : "formal";
+
+  let translatedText = "";
+  let usedModel = "mayura:v1";
+
+  try {
+    const { data: senderRow } = await admin
+      .from("users")
+      .select("gender")
+      .eq("id", post.sender_id as string)
+      .maybeSingle();
+
+    const translated = await translateTextForPipeline({
+      text: transcript,
+      sourceLanguage: detectedLanguage,
+      targetLanguage: safeTarget,
+      speakerGender: (senderRow?.gender as string | null) ?? null,
+    });
+    translatedText = translated.text;
+    usedModel = translated.model;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[voice-pipeline] step=translate post=${postId} error=${msg}`);
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "unavailable",
+      translation_error: "translation unavailable",
+    });
+    return {
+      status: "unavailable",
+      useOriginal: true,
+      cached: false,
+      targetLanguage: safeTarget,
+      detectedLanguage,
+      transcript,
+      translatedText: null,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: null,
+      speaker: null,
+      translationUnavailable: true,
+      failedStep: "translate",
+      warning: "translation unavailable",
+    };
+  }
+
+  // Step 6: Synthesize speech with bulbul:v3, speaker "shubh" (max 2500 chars)
+  let ttsAudioPath: string | null = null;
+  let ttsAudioUrl: string | null = null;
+  let ttsSpeaker = DEFAULT_TTS_SPEAKER;
+
+  try {
+    const speech = await synthesizeSpeech({
+      text: translatedText.slice(0, MAX_TTS_TEXT_CHARS),
+      languageCode: safeTarget,
+      pace: normalizedPace,
+      speaker: speakerOverride ?? DEFAULT_TTS_SPEAKER,
+      outputCodec: "mp3",
+      sampleRate: 24000,
+    });
+    ttsSpeaker = speech.speaker;
+
+    const storagePath =
+      normalizedPace === 1.0
+        ? `translations/${postId}/${sanitizeKeySegment(safeTarget)}.mp3`
+        : `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${normalizedPace.toFixed(2)}.mp3`;
+
+    const uploaded = await uploadPrivateFile({
+      path: storagePath,
+      buffer: speech.audioBuffer,
+      contentType: speech.contentType,
+    });
+
+    if (uploaded.error || !uploaded.path) {
+      console.error(
+        `[voice-pipeline] step=storage post=${postId} error=${uploaded.error}`
+      );
+      await admin.from("translations").upsert(
+        {
+          post_id: postId,
+          language: safeTarget,
+          style: effectiveStyle,
+          speech_pace: normalizedPace,
+          text: translatedText,
+          audio_path: null,
+        },
+        { onConflict: "post_id,language,style,speech_pace" }
+      );
+      await updatePostTranslationState(admin, postId, {
+        translation_status: "unavailable",
+        translation_error: "translation unavailable",
+      });
+      return {
+        status: "unavailable",
+        useOriginal: true,
+        cached: false,
+        targetLanguage: safeTarget,
+        detectedLanguage,
+        transcript,
+        translatedText,
+        audioPath: originalAudioPath,
+        audioUrl: originalAudioUrl,
+        model: usedModel,
+        speaker: ttsSpeaker,
+        translationUnavailable: true,
+        failedStep: "storage",
+        warning: "translation unavailable",
+      };
+    }
+
+    ttsAudioPath = uploaded.path;
+    ttsAudioUrl = await createSignedMediaUrl(ttsAudioPath);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[voice-pipeline] step=tts post=${postId} error=${msg}`);
+    await admin.from("translations").upsert(
+      {
+        post_id: postId,
+        language: safeTarget,
+        style: effectiveStyle,
+        speech_pace: normalizedPace,
+        text: translatedText,
+        audio_path: null,
+      },
+      { onConflict: "post_id,language,style,speech_pace" }
+    );
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "unavailable",
+      translation_error: "translation unavailable",
+    });
+    return {
+      status: "unavailable",
+      useOriginal: true,
+      cached: false,
+      targetLanguage: safeTarget,
+      detectedLanguage,
+      transcript,
+      translatedText,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: usedModel,
+      speaker: ttsSpeaker,
+      translationUnavailable: true,
+      failedStep: "tts",
+      warning: "translation unavailable",
+    };
+  }
+
+  // Persist translated text & audio in cache table
+  await admin.from("translations").upsert(
+    {
+      post_id: postId,
+      language: safeTarget,
+      style: effectiveStyle,
+      speech_pace: normalizedPace,
+      text: translatedText,
+      audio_path: ttsAudioPath,
+    },
+    { onConflict: "post_id,language,style,speech_pace" }
+  );
+
+  // Step 7: Mark ready!
+  await updatePostTranslationState(admin, postId, {
+    translation_status: "ready",
+    translation_error: null,
+  });
+
+  return {
+    status: "ready",
+    useOriginal: false,
+    cached: false,
+    targetLanguage: safeTarget,
+    detectedLanguage,
+    transcript,
+    translatedText,
+    audioPath: ttsAudioPath,
+    audioUrl: ttsAudioUrl,
+    model: usedModel,
+    speaker: ttsSpeaker,
+    translationUnavailable: false,
+    failedStep: null,
+    warning: null,
+  };
+}

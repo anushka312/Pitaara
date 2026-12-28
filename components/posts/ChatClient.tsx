@@ -33,6 +33,8 @@ interface ChatPost {
   original_text: string | null;
   delivery: "now" | "recap";
   status: "draft" | "shared";
+  translation_status?: "none" | "processing" | "ready" | "unavailable" | null;
+  translation_error?: string | null;
   audio_url: string | null;
   photo_url: string | null;
   is_mine: boolean;
@@ -49,6 +51,8 @@ interface ChatPost {
 interface TranslationCache {
   text: string;
   audio_url: string | null;
+  use_original?: boolean;
+  translation_unavailable?: boolean;
 }
 
 /**
@@ -467,6 +471,19 @@ export function ChatClient({
 
                 {!post.is_mine && translatingId === post.id ? (
                   <span className="text-[11px] opacity-70">Translating…</span>
+                ) : !post.is_mine && post.translation_status === "processing" && !tr ? (
+                  <span className="text-[11px] opacity-70">Processing translation…</span>
+                ) : !post.is_mine &&
+                  (tr?.translation_unavailable ||
+                    post.translation_status === "unavailable" ||
+                    post.translation_error) ? (
+                  <span className="text-[11px] font-medium text-[#8C1C30]">
+                    translation unavailable · playing original
+                  </span>
+                ) : !post.is_mine && tr && !tr.use_original ? (
+                  <span className="text-[11px] opacity-70">
+                    {showOrig ? "Showing original · tap for translated" : "Translated · tap for original"}
+                  </span>
                 ) : null}
               </div>
             );
