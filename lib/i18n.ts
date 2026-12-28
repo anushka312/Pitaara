@@ -3,7 +3,7 @@ import { SUPPORTED_TTS_LANGUAGES, type SarvamTtsLanguage } from "@/lib/sarvam-he
 export type UiLang = SarvamTtsLanguage;
 
 export const UI_LANG_COOKIE = "pitaara_ui_lang";
-export const UI_PACK_STORAGE_PREFIX = "pitaara_ui_pack_v1:";
+export const UI_PACK_STORAGE_PREFIX = "pitaara_ui_pack_v2:";
 
 export interface UiLanguageMeta {
   code: UiLang;
@@ -32,8 +32,8 @@ export function isSupportedUiLang(raw: string | null | undefined): raw is UiLang
   return (SUPPORTED_TTS_LANGUAGES as readonly string[]).includes(raw);
 }
 
-export function normalizeUiLang(raw: string | null | undefined): UiLang {
-  if (!raw) return "en-IN";
+export function parseStrictUiLang(raw: string | null | undefined): UiLang | null {
+  if (!raw) return null;
   const trimmed = raw.trim();
   if (isSupportedUiLang(trimmed)) return trimmed;
   const lower = trimmed.toLowerCase();
@@ -41,7 +41,11 @@ export function normalizeUiLang(raw: string | null | undefined): UiLang {
   const matched = UI_LANGUAGES.find(
     (l) => l.code.toLowerCase() === lower || l.shortCode === base
   );
-  return matched ? matched.code : "en-IN";
+  return matched ? matched.code : null;
+}
+
+export function normalizeUiLang(raw: string | null | undefined): UiLang {
+  return parseStrictUiLang(raw) ?? "en-IN";
 }
 
 export function getUiLanguageMeta(raw: string | null | undefined): UiLanguageMeta {

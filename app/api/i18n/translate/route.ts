@@ -4,7 +4,7 @@ import {
   EN_STRINGS,
   HI_STRINGS,
   isBuiltInUiLang,
-  normalizeUiLang,
+  parseStrictUiLang,
   type UiLang,
 } from "@/lib/i18n";
 import {
@@ -13,12 +13,12 @@ import {
   translateUiStrings,
 } from "@/lib/sarvam";
 
-const ALLOWED_TARGETS = new Set<string>(SUPPORTED_TTS_LANGUAGES);
-
 interface CachedTranslationPack {
   strings: Record<string, string>;
   model: string;
   usedFallback: boolean;
+  translatedCount: number;
+  totalCount: number;
   cachedAt: number;
 }
 
@@ -30,63 +30,88 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
 
   let rawTarget = "";
+  let forceRefresh = false;
   try {
-    const body = (await request.json()) as { target_language?: unknown };
+    const body = (await request.json()) as {
+      target_language?: unknown;
+      force_refresh?: unknown;
+    };
     rawTarget = typeof body?.target_language === "string" ? body.target_language.trim() : "";
+    forceRefresh = body?.force_refresh === true;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const normalized = normalizeUiLang(rawTarget);
-  if (!rawTarget || !ALLOWED_TARGETS.has(normalized)) {
+  const parsedTarget = parseStrictUiLang(rawTarget);
+  if (!parsedTarget) {
     return NextResponse.json(
       {
-        error: `Unsupported target_language. Choose one of: ${SUPPORTED_TTS_LANGUAGES.join(", ")}.`,
+        error: `Unsupported target_language "${rawTarget}". Choose one of: ${SUPPORTED_TTS_LANGUAGES.join(", ")}.`,
       },
       { status: 400 }
     );
   }
 
   // Instant built-in packs for English and Hindi
-  if (isBuiltInUiLang(normalized)) {
+  if (isBuiltInUiLang(parsedTarget)) {
+    const builtin = parsedTarget === "hi-IN" ? HI_STRINGS : EN_STRINGS;
     return NextResponse.json({
-      language: normalized,
-      strings: normalized === "hi-IN" ? HI_STRINGS : EN_STRINGS,
+      language: parsedTarget,
+      strings: builtin,
       model: "builtin",
       used_fallback: false,
+      partial: false,
       cached: true,
     });
   }
 
-  const existing = serverPackCache.get(normalized);
-  if (existing && Date.now() - existing.cachedAt < CACHE_TTL_MS) {
-    return NextResponse.json({
-      language: normalized,
-      strings: existing.strings,
-      model: existing.model,
-      used_fallback: existing.usedFallback,
-      cached: true,
-    });
+  if (!forceRefresh) {
+    const existing = serverPackCache.get(parsedTarget);
+    if (existing && Date.now() - existing.cachedAt < CACHE_TTL_MS) {
+      return NextResponse.json({
+        language: parsedTarget,
+        strings: existing.strings,
+        model: existing.model,
+        used_fallback: existing.usedFallback,
+        translated_count: existing.translatedCount,
+        total_count: existing.totalCount,
+        partial: false,
+        cached: true,
+      });
+    }
   }
 
   try {
     const translated = await translateUiStrings({
       strings: EN_STRINGS,
-      targetLanguage: normalized,
+      targetLanguage: parsedTarget,
     });
 
-    serverPackCache.set(normalized, {
-      strings: translated.strings,
-      model: translated.model,
-      usedFallback: translated.usedFallback,
-      cachedAt: Date.now(),
-    });
+    const isComplete =
+      translated.totalCount > 0 &&
+      translated.translatedCount >= Math.floor(translated.totalCount * 0.5);
+
+    if (isComplete) {
+      serverPackCache.set(parsedTarget, {
+        strings: translated.strings,
+        model: translated.model,
+        usedFallback: translated.usedFallback,
+        translatedCount: translated.translatedCount,
+        totalCount: translated.totalCount,
+        cachedAt: Date.now(),
+      });
+    } else {
+      serverPackCache.delete(parsedTarget);
+    }
 
     return NextResponse.json({
-      language: normalized,
+      language: parsedTarget,
       strings: translated.strings,
       model: translated.model,
       used_fallback: translated.usedFallback,
+      translated_count: translated.translatedCount,
+      total_count: translated.totalCount,
+      partial: !isComplete,
       cached: false,
     });
   } catch (error) {

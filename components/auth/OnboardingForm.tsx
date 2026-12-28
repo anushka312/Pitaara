@@ -176,10 +176,7 @@ export function OnboardingForm({
           <select
             aria-label={t.preferredLanguage}
             value={language}
-            onChange={(e) => {
-              setLanguage(e.target.value);
-              setLang(e.target.value);
-            }}
+            onChange={(e) => setLanguage(e.target.value)}
             className="pitaara-input h-[50px] px-[14px] text-[15px]"
           >
             {UI_LANGUAGES.map((opt) => (
