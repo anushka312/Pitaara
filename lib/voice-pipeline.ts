@@ -220,8 +220,8 @@ export async function runVoiceTranslationPipeline({
     }
   }
 
-  // Edge case: Empty transcript or unknown language -> deliver original audio and stop.
-  if (!transcript || !detectedLanguage || detectedLanguage === "unknown") {
+  // Edge case: Empty transcript -> deliver original audio/empty and stop.
+  if (!transcript) {
     await updatePostTranslationState(admin, postId, {
       translation_status: "ready",
       translation_error: null,
@@ -232,7 +232,7 @@ export async function runVoiceTranslationPipeline({
       cached: false,
       targetLanguage: safeTarget,
       detectedLanguage,
-      transcript: transcript || null,
+      transcript: null,
       translatedText: null,
       audioPath: originalAudioPath,
       audioUrl: originalAudioUrl,
@@ -244,8 +244,16 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Step 4: Receiver preferred language matches detected language -> deliver original audio and stop.
-  if (detectedLanguage.toLowerCase() === safeTarget.toLowerCase()) {
+  // If we have audio with an undetectable language, keep original audio.
+  // For typed text without a saved language, pass "auto" so Mayura detects it automatically.
+  const effectiveSourceLanguage =
+    detectedLanguage && detectedLanguage !== "unknown"
+      ? detectedLanguage
+      : !originalAudioPath
+      ? "auto"
+      : null;
+
+  if (!effectiveSourceLanguage) {
     await updatePostTranslationState(admin, postId, {
       translation_status: "ready",
       translation_error: null,
@@ -256,6 +264,33 @@ export async function runVoiceTranslationPipeline({
       cached: false,
       targetLanguage: safeTarget,
       detectedLanguage,
+      transcript,
+      translatedText: null,
+      audioPath: originalAudioPath,
+      audioUrl: originalAudioUrl,
+      model: null,
+      speaker: null,
+      translationUnavailable: false,
+      failedStep: null,
+      warning: null,
+    };
+  }
+
+  // Step 4: Receiver preferred language matches KNOWN detected language -> deliver original and stop.
+  if (
+    effectiveSourceLanguage !== "auto" &&
+    effectiveSourceLanguage.toLowerCase() === safeTarget.toLowerCase()
+  ) {
+    await updatePostTranslationState(admin, postId, {
+      translation_status: "ready",
+      translation_error: null,
+    });
+    return {
+      status: "ready",
+      useOriginal: true,
+      cached: false,
+      targetLanguage: safeTarget,
+      detectedLanguage: effectiveSourceLanguage,
       transcript,
       translatedText: transcript,
       audioPath: originalAudioPath,
@@ -327,10 +362,10 @@ export async function runVoiceTranslationPipeline({
     // If cached row had no audio_path (or storage file missing), fall through to regenerate TTS.
   }
 
-  // Step 5: Translate via POST /translate (mayura:v1 modern-colloquial or sarvam-translate:v1 formal-only)
+  // Step 5: Translate via POST /translate (mayura:v1 classic-colloquial or sarvam-translate:v1 formal-only)
   const effectiveStyle =
-    isAllowedPipelineLanguage(detectedLanguage)
-      ? styleOverride?.trim().toLowerCase() || "modern-colloquial"
+    effectiveSourceLanguage === "auto" || isAllowedPipelineLanguage(effectiveSourceLanguage)
+      ? styleOverride?.trim().toLowerCase() || "classic-colloquial"
       : "formal";
 
   let translatedText = "";
@@ -339,7 +374,7 @@ export async function runVoiceTranslationPipeline({
   try {
     const translated = await translateTextForPipeline({
       text: transcript,
-      sourceLanguage: detectedLanguage,
+      sourceLanguage: effectiveSourceLanguage,
       targetLanguage: safeTarget,
       speakerGender: senderGender,
     });

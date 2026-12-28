@@ -5,6 +5,7 @@ import {
   DEFAULT_RECAP_DAY,
   DEFAULT_RECAP_TIME,
   DEFAULT_TIMEZONE,
+  getNextReleaseAt,
   isCircleType,
   isRecapDay,
   isValidTimeZone,
@@ -608,5 +609,36 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json({ circle: updated });
+  const scheduleChanged = Boolean(recap.recap_day || recap.recap_time || recap.timezone);
+  let movedSealedCount = 0;
+  let newReleaseAt: string | null = null;
+
+  if (scheduleChanged && circle.type !== "direct") {
+    newReleaseAt = getNextReleaseAt({
+      recapDay: updated.recap_day as RecapDay,
+      recapTime: updated.recap_time as string,
+      timezone: updated.timezone as string,
+    });
+    const nowIso = new Date().toISOString();
+    const { data: movedRows, error: moveError } = await admin
+      .from("posts")
+      .update({ release_at: newReleaseAt })
+      .eq("circle_id", circleId)
+      .eq("delivery", "recap")
+      .eq("status", "shared")
+      .gt("release_at", nowIso)
+      .select("id");
+
+    if (moveError) {
+      console.error("PATCH /api/circles move sealed posts error:", moveError.message);
+    } else {
+      movedSealedCount = (movedRows ?? []).length;
+    }
+  }
+
+  return NextResponse.json({
+    circle: updated,
+    moved_sealed_count: movedSealedCount,
+    next_release_at: newReleaseAt,
+  });
 }

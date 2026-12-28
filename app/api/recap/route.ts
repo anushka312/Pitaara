@@ -282,16 +282,15 @@ export async function GET(request: Request) {
       reply_preview: null,
       audio_url: post.audio_path ? signedMap.get(post.audio_path) ?? null : null,
       photo_url: post.photo_path ? signedMap.get(post.photo_path) ?? null : null,
-      translation:
-        cachedTranslation && (translatedAudioUrl || post.kind === "text")
-          ? {
-              text: cachedTranslation.text,
-              audio_url: translatedAudioUrl,
-              language: cachedTranslation.language,
-              speech_pace: cachedTranslation.speech_pace,
-              cached: true,
-            }
-          : null,
+      translation: cachedTranslation
+        ? {
+            text: cachedTranslation.text,
+            audio_url: translatedAudioUrl,
+            language: cachedTranslation.language,
+            speech_pace: cachedTranslation.speech_pace,
+            cached: true,
+          }
+        : null,
     };
 
     const existingGroup = groupMap.get(sender.id);
