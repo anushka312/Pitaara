@@ -1,20 +1,24 @@
-export const LANGUAGE_NAME_MAP: Record<string, { en: string; hi: string }> = {
-  "en-IN": { en: "English", hi: "अंग्रेज़ी" },
-  "hi-IN": { en: "Hindi", hi: "हिंदी" },
-  "bn-IN": { en: "Bengali", hi: "बंगाली" },
-  "gu-IN": { en: "Gujarati", hi: "गुजराती" },
-  "kn-IN": { en: "Kannada", hi: "कन्नड़" },
-  "ml-IN": { en: "Malayalam", hi: "मलयालम" },
-  "mr-IN": { en: "Marathi", hi: "मराठी" },
-  "od-IN": { en: "Odia", hi: "ओड़िया" },
-  "pa-IN": { en: "Punjabi", hi: "पंजाबी" },
-  "ta-IN": { en: "Tamil", hi: "तमिल" },
-  "te-IN": { en: "Telugu", hi: "तेलुगु" },
+export const LANGUAGE_NAME_MAP: Record<string, { en: string; hi: string; native: string }> = {
+  "en-IN": { en: "English", hi: "अंग्रेज़ी", native: "English" },
+  "hi-IN": { en: "Hindi", hi: "हिंदी", native: "हिन्दी" },
+  "bn-IN": { en: "Bengali", hi: "बंगाली", native: "বাংলা" },
+  "gu-IN": { en: "Gujarati", hi: "गुजराती", native: "ગુજરાતી" },
+  "kn-IN": { en: "Kannada", hi: "कन्नड़", native: "ಕನ್ನಡ" },
+  "ml-IN": { en: "Malayalam", hi: "मलयालम", native: "മലയാളം" },
+  "mr-IN": { en: "Marathi", hi: "मराठी", native: "मराठी" },
+  "od-IN": { en: "Odia", hi: "ओड़िया", native: "ଓଡ଼ିଆ" },
+  "pa-IN": { en: "Punjabi", hi: "पंजाबी", native: "ਪੰਜਾਬੀ" },
+  "ta-IN": { en: "Tamil", hi: "तमिल", native: "தமிழ்" },
+  "te-IN": { en: "Telugu", hi: "तेलुगु", native: "తెలుగు" },
 };
 
-export function languageLabel(code: string | null | undefined, uiLang: "en" | "hi" = "en"): string {
-  if (!code) return uiLang === "hi" ? "अंग्रेज़ी" : "English";
-  return LANGUAGE_NAME_MAP[code]?.[uiLang] ?? code;
+export function languageLabel(code: string | null | undefined, uiLang = "en-IN"): string {
+  if (!code) return uiLang.startsWith("hi") ? "अंग्रेज़ी" : "English";
+  const entry = LANGUAGE_NAME_MAP[code];
+  if (!entry) return code;
+  if (uiLang.startsWith("hi")) return entry.hi;
+  if (uiLang.startsWith("en")) return entry.en;
+  return entry.native;
 }
 
 export function formatTimer(totalSeconds: number): string {

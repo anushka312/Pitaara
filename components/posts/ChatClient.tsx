@@ -291,7 +291,7 @@ export function ChatClient({
           </h1>
           {circleType === "direct" ? (
             <div className="truncate text-[12px] font-medium text-[#554D52]">
-              Reads in {languageLabel(otherMember?.language, lang)}
+              {t.readsIn(languageLabel(otherMember?.language, lang))}
             </div>
           ) : (
             <button
@@ -464,7 +464,7 @@ export function ChatClient({
         <input
           type="text"
           aria-label="Message"
-          placeholder="Type a message"
+          placeholder={t.typeAMessage}
           value={textBody}
           onChange={(e) => setTextBody(e.target.value)}
           className="h-[44px] min-w-0 flex-1 rounded-[22px] border border-[#F1E6D6] bg-white px-4 text-[15px] text-[#1F1A1D]"

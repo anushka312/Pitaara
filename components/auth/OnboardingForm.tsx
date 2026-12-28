@@ -9,20 +9,7 @@ import { Message } from "@/components/Message";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
-
-const LANGUAGE_OPTIONS = [
-  { code: "en-IN", label: "English" },
-  { code: "hi-IN", label: "हिन्दी (Hindi)" },
-  { code: "bn-IN", label: "Bengali · বাংলা" },
-  { code: "gu-IN", label: "Gujarati · ગુજરાતી" },
-  { code: "kn-IN", label: "Kannada · ಕನ್ನಡ" },
-  { code: "ml-IN", label: "Malayalam · മലയാളം" },
-  { code: "mr-IN", label: "Marathi · मराठी" },
-  { code: "od-IN", label: "Odia · ଓଡ଼ିଆ" },
-  { code: "pa-IN", label: "Punjabi · ਪੰਜਾਬੀ" },
-  { code: "ta-IN", label: "Tamil · தமிழ்" },
-  { code: "te-IN", label: "Telugu · తెలుగు" },
-];
+import { UI_LANGUAGES } from "@/lib/i18n";
 
 /**
  * Exact Onboarding / Your profile screen from pitaara-ui_(1).html:
@@ -93,8 +80,6 @@ export function OnboardingForm({
       setSaving(false);
     }
   }
-
-  const quickLang = language === "hi-IN" ? "hi-IN" : "en-IN";
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-dvh flex-col">
@@ -187,31 +172,19 @@ export function OnboardingForm({
         </div>
 
         <div className="flex flex-col gap-[6px]">
-          <SectionHeader title="Language" />
-          <SegmentedToggle
-            ariaLabel="Preferred language"
-            value={quickLang}
-            onChange={(next) => {
-              setLanguage(next);
-              setLang(next);
-            }}
-            options={[
-              { value: "en-IN", label: "English" },
-              { value: "hi-IN", label: "हिन्दी" },
-            ]}
-          />
+          <SectionHeader title={t.preferredLanguage} />
           <select
-            aria-label="More languages"
+            aria-label={t.preferredLanguage}
             value={language}
             onChange={(e) => {
               setLanguage(e.target.value);
               setLang(e.target.value);
             }}
-            className="pitaara-input h-[46px] px-3.5 text-[14px]"
+            className="pitaara-input h-[50px] px-[14px] text-[15px]"
           >
-            {LANGUAGE_OPTIONS.map((opt) => (
+            {UI_LANGUAGES.map((opt) => (
               <option key={opt.code} value={opt.code}>
-                {opt.label}
+                {opt.nativeName} · {opt.englishName}
               </option>
             ))}
           </select>

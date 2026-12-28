@@ -74,7 +74,7 @@ export function RecapClient({
 }: {
   initialCircleId?: string | null;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [selectedCircleId, setSelectedCircleId] = useState(initialCircleId ?? "");
   const [circles, setCircles] = useState<CircleSummary[]>([]);
   const [groups, setGroups] = useState<RecapGroup[]>([]);
@@ -170,8 +170,8 @@ export function RecapClient({
       const count = Math.min(3, totalWaiting);
       return Array.from({ length: count }).map((_, idx) => ({
         key: `sealed-${idx}`,
-        senderName: lang === "hi" ? "परिवार" : activeCircle?.name?.split(/\s+/)[0] || "Circle",
-        title: lang === "hi" ? "बंद पर्ची" : "Sealed",
+        senderName: activeCircle?.name?.split(/\s+/)[0] || t.pitaaraTitle,
+        title: t.sealedLabel,
         kind: "sealed" as ParchiKind,
       }));
     }
@@ -186,7 +186,7 @@ export function RecapClient({
         kind,
       };
     });
-  }, [activeCircle?.name, groups, lang, totalWaiting]);
+  }, [activeCircle?.name, groups, t.pitaaraTitle, t.sealedLabel, totalWaiting]);
 
   async function handleOpenNowDemo() {
     if (!activeCircle) return;
@@ -289,7 +289,7 @@ export function RecapClient({
           <main className="flex min-h-0 flex-1 flex-col justify-center gap-[32px] px-5 pt-4 pb-3">
             <div className="text-center">
               <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-white">
-                {lang === "hi" ? "खोलो! इस हफ़्ते की यादें" : "Kholo! Your week is here"}
+                {t.kholoYourWeek}
               </h1>
               <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
                 {groupLabel} · {totalOpenedMoments}{" "}
@@ -341,14 +341,14 @@ export function RecapClient({
                 setStage("inside");
               }}
             >
-              Open the Pitaara
+              {t.openThePitaara}
             </BigButton>
             <BigButton
               variant="ghost"
               onClick={() => setStage("box")}
               className="text-white/80"
             >
-              Back
+              {t.back}
             </BigButton>
           </div>
           {renderModals()}
@@ -551,10 +551,10 @@ export function RecapClient({
           <main className="flex min-h-0 flex-1 flex-col justify-center gap-[28px] px-5 pt-6 pb-3">
             <div className="text-center">
               <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-white">
-                That’s everyone’s week
+                {t.thatsEveryonesWeek}
               </h1>
               <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
-                Which one do you want to hear more about?
+                {t.heardSomethingMore}
               </p>
             </div>
 
@@ -589,7 +589,7 @@ export function RecapClient({
                     {telHref ? (
                       <a
                         href={telHref}
-                        aria-label={`Call ${group.sender.name}`}
+                        aria-label={t.callName(group.sender.name)}
                         className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
                       >
                         <PhoneIcon className="h-[18px] w-[18px]" />
@@ -613,11 +613,11 @@ export function RecapClient({
                 setRecordOpen(true);
               }}
             >
-              Add a moment for next week
+              {t.addMomentNextWeek}
             </BigButton>
             <Link href="/home" className="block">
               <BigButton variant="ghost" className="text-white">
-                Back to Home
+                {t.backToHome}
               </BigButton>
             </Link>
           </div>
@@ -661,22 +661,20 @@ export function RecapClient({
         <div className="text-center">
           <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
             {totalWaiting > 0
-              ? `${totalWaiting} ${totalWaiting === 1 ? "parchi" : "parchis"} inside`
+              ? t.momentsInside(totalWaiting)
               : totalOpenedMoments > 0
-              ? `${totalOpenedMoments} ${totalOpenedMoments === 1 ? "parchi" : "parchis"} ready`
-              : "The box is empty"}
+              ? t.parchisReady(totalOpenedMoments)
+              : t.boxEmpty}
           </h1>
           <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
             {activeCircle
               ? totalWaiting > 0
-                ? `Sealed until ${formatRecapShort(
-                    activeCircle.recap_day,
-                    activeCircle.recap_time
-                  )}`
-                : `Opens ${formatRecapShort(
-                    activeCircle.recap_day,
-                    activeCircle.recap_time
-                  )}`
+                ? t.sealedUntil(
+                    formatRecapShort(activeCircle.recap_day, activeCircle.recap_time)
+                  )
+                : t.opensLabel(
+                    formatRecapShort(activeCircle.recap_day, activeCircle.recap_time)
+                  )
               : t.noRecapYet}
           </p>
         </div>
@@ -717,7 +715,7 @@ export function RecapClient({
             }
           }}
         >
-          {groups.length > 0 && totalWaiting === 0 ? "Open the Pitaara" : "Add a moment"}
+          {groups.length > 0 && totalWaiting === 0 ? t.openThePitaara : t.addMoment}
         </BigButton>
 
         {activeCircle && activeCircle.is_creator && totalWaiting > 0 ? (
@@ -727,7 +725,7 @@ export function RecapClient({
             onClick={() => void handleOpenNowDemo()}
             className="text-[#1F1A1D]"
           >
-            {openingDemo ? "Opening…" : "Open now (demo)"}
+            {openingDemo ? t.opening : t.openNowDemo}
           </BigButton>
         ) : groups.length > 0 ? (
           <BigButton
@@ -735,7 +733,7 @@ export function RecapClient({
             onClick={() => setStage("inside")}
             className="text-[#1F1A1D]"
           >
-            See this week
+            {t.seeThisWeek}
           </BigButton>
         ) : null}
       </div>

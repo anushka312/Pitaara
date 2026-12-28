@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon, MicIcon } from "@/components/Icons";
 import { AvatarCircle } from "@/components/PitaaraArt";
@@ -25,6 +26,7 @@ export function ReplyClient({
   circleId: string | null;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [recordOpen, setRecordOpen] = useState(false);
 
   function goTypeInstead() {
@@ -99,7 +101,7 @@ export function ReplyClient({
           Send reply
         </BigButton>
         <BigButton variant="ghost" onClick={goTypeInstead} className="text-[#1F1A1D]">
-          Type instead
+          {t.typeInstead}
         </BigButton>
       </div>
 

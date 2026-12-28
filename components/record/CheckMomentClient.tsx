@@ -100,7 +100,7 @@ export function CheckMomentClient() {
           <ChevronLeftIcon className="h-5 w-5" />
         </button>
         <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
-          Check your moment
+          {t.checkTitle}
         </h1>
       </header>
 
@@ -110,11 +110,11 @@ export function CheckMomentClient() {
         <div className="pitaara-card overflow-hidden">
           <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
             <div className="flex-1 leading-[1.45]">
-              <div className="font-semibold text-[#1F1A1D]">Your voice</div>
+              <div className="font-semibold text-[#1F1A1D]">{t.yourVoice}</div>
               <div className="text-[13px] tabular-nums text-[#554D52]">
                 {draft?.audioDataUrl
                   ? formatTimer(draft.durationSeconds || 0)
-                  : "Text note"}
+                  : t.type}
               </div>
             </div>
             {draft?.audioDataUrl ? (
@@ -129,7 +129,7 @@ export function CheckMomentClient() {
             <button
               type="button"
               onClick={() => setRedoOpen(true)}
-              aria-label="Record again"
+              aria-label={t.redo}
               className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#F1E6D6] bg-white p-0 text-[#1F1A1D]"
             >
               <RefreshIcon className="h-[18px] w-[18px]" />
@@ -138,18 +138,18 @@ export function CheckMomentClient() {
         </div>
 
         <label className="flex flex-col gap-[6px] text-[13px] font-bold text-[#554D52]">
-          What we heard
+          {t.transcriptLabel}
           <textarea
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Write or fix your message here…"
+            placeholder={t.transcriptPlaceholder}
             className="pitaara-textarea h-[120px] resize-none p-[14px]"
           />
         </label>
 
         {draft?.replyToText ? (
           <div className="rounded-[14px] border border-[#F0D48A] bg-[#FFF3C9] px-3.5 py-3 text-[13px] text-[#1F1A1D]">
-            <span className="font-bold">Replying to: </span>
+            <span className="font-bold">{t.replyingTo}: </span>
             {draft.replyToText}
           </div>
         ) : null}
@@ -170,12 +170,12 @@ export function CheckMomentClient() {
               }}
               className="absolute top-3 right-3 cursor-pointer rounded-[10px] border border-[#F1E6D6] bg-white px-3 py-1 text-[12px] font-semibold text-[#1F1A1D]"
             >
-              Remove
+              {t.removePhoto}
             </button>
           </div>
         ) : (
           <label className="flex min-h-[130px] flex-1 cursor-pointer items-center justify-center rounded-[18px] bg-[#E7DFD6] text-[15px] font-medium text-[#554D52]">
-            + Add a photo
+            + {t.addPhotoOptional}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -188,10 +188,10 @@ export function CheckMomentClient() {
 
       <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <BigButton variant="primary" onClick={() => proceed("now")}>
-          Send to someone
+          {t.sendToSomeone}
         </BigButton>
         <BigButton variant="secondary" onClick={() => proceed("recap")}>
-          Put in Pitaara
+          {t.putInPitaara}
         </BigButton>
       </div>
 

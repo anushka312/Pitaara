@@ -81,7 +81,7 @@ export function SavedClient() {
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
         <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
-          Saved moments
+          {t.savedTitle}
         </h1>
       </header>
 
@@ -91,9 +91,9 @@ export function SavedClient() {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "all", label: "All" },
-            { value: "photos", label: "Photos" },
-            { value: "voice", label: "Voice" },
+            { value: "all", label: t.allFilter },
+            { value: "photos", label: t.photosFilter },
+            { value: "voice", label: t.voiceFilter },
           ]}
         />
 

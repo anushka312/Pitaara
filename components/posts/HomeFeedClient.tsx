@@ -150,7 +150,7 @@ export function HomeFeedClient({
         return {
           key: `sealed-${idx}`,
           senderName: memberName,
-          title: lang === "hi" ? "रविवार को" : "Sealed",
+          title: t.sealedLabel,
           kind: "sealed" as ParchiKind,
         };
       });
@@ -172,7 +172,7 @@ export function HomeFeedClient({
         kind,
       };
     });
-  }, [featuredCircle, lang, recapGroups, totalWaiting]);
+  }, [featuredCircle, recapGroups, t.sealedLabel, totalWaiting]);
 
   // Direct friends to nudge in "Haven't talked lately"
   const catchUpFriends = useMemo(() => {
@@ -192,12 +192,11 @@ export function HomeFeedClient({
   }, [circles, lang, myUserId]);
 
   const greetingText = useMemo(() => {
-    if (lang === "hi") return t.namaste;
     const hr = new Date().getHours();
-    if (hr < 12) return "Good morning";
-    if (hr < 17) return "Good afternoon";
-    return "Good evening";
-  }, [lang, t.namaste]);
+    if (hr < 12) return t.goodMorning;
+    if (hr < 17) return t.goodAfternoon;
+    return t.goodEvening;
+  }, [t.goodAfternoon, t.goodEvening, t.goodMorning]);
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -223,17 +222,16 @@ export function HomeFeedClient({
         >
           <div className="text-[12px] text-[#FFE6CF]">
             {featuredRecap
-              ? `${featuredRecap.name || featuredRecap.type} · opens ${formatRecapShort(
-                  featuredRecap.recap_day,
-                  featuredRecap.recap_time
+              ? `${featuredRecap.name || featuredRecap.type} · ${t.opensLabel(
+                  formatRecapShort(featuredRecap.recap_day, featuredRecap.recap_time)
                 )}`
               : t.thisWeeksPitaara}
           </div>
           <div className="d text-[28px] font-extrabold leading-tight text-white">
             {totalWaiting > 0
-              ? `${totalWaiting} ${totalWaiting === 1 ? "moment" : "moments"} waiting`
+              ? t.momentsWaiting(totalWaiting)
               : recapGroups.length > 0
-              ? `${recapGroups.length} ${recapGroups.length === 1 ? "parchi" : "parchis"} ready`
+              ? t.parchisReady(recapGroups.length)
               : t.noWaitingMoments}
           </div>
 
@@ -261,16 +259,16 @@ export function HomeFeedClient({
           onClick={() => setRecordOpen(true)}
           className="h-[46px] w-full cursor-pointer rounded-[14px] border-0 bg-[#FFC22E] text-[15px] font-bold text-[#2A0B1E]"
         >
-          {lang === "hi" ? "अपनी पर्ची डालें" : "Drop your parchi"}
+          {t.dropYourParchi}
         </button>
       </section>
 
       {/* Sent to you now */}
       <SectionHeader
-        title="Sent to you now"
+        title={t.sentToYouNow}
         action={
           <Link href="/people" className="text-[#B8430A]">
-            See all
+            {t.seeAll}
           </Link>
         }
       />
@@ -349,7 +347,7 @@ export function HomeFeedClient({
       )}
 
       {/* Haven't talked lately */}
-      <SectionHeader title="Haven’t talked lately" />
+      <SectionHeader title={t.haventTalkedLately} />
 
       <div className="pitaara-card overflow-hidden">
         {catchUpFriends.length === 0 ? (
@@ -358,9 +356,9 @@ export function HomeFeedClient({
             className="flex min-h-[68px] items-center gap-3 px-[14px]"
           >
             <div className="flex-1 leading-[1.45]">
-              <div className="font-semibold text-[#1F1A1D]">Add a person</div>
+              <div className="font-semibold text-[#1F1A1D]">{t.addFriend}</div>
               <div className="text-[13px] text-[#554D52]">
-                Start a chat with family or friends
+                {t.twoPeopleCanChat}
               </div>
             </div>
             <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
