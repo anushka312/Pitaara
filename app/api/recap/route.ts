@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { getJoinedCircle, getJoinedCircleIds } from "@/lib/circles-server";
+import { isAllowedPipelineLanguage, pickDefaultSpeaker } from "@/lib/sarvam";
 import { createSignedMediaUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Circle, Post } from "@/lib/types";
@@ -148,7 +149,10 @@ export async function GET(request: Request) {
 
   const [{ data: senders }, { data: saveRows }, { data: translationRows }] =
     await Promise.all([
-      admin.from("users").select("id, name, username, phone, photo_path").in("id", senderIds),
+      admin
+        .from("users")
+        .select("id, name, username, phone, photo_path, gender")
+        .in("id", senderIds),
       admin
         .from("saves")
         .select("post_id")
@@ -160,6 +164,13 @@ export async function GET(request: Request) {
         .in("post_id", boxPostIds)
         .eq("language", viewerLanguage),
     ]);
+
+  const senderGenderById = new Map<string, string | null>(
+    (senders ?? []).map((s) => [s.id as string, (s.gender as string | null) ?? null])
+  );
+  const postSenderById = new Map<string, string>(
+    latestBoxPosts.map((p) => [p.id, p.sender_id])
+  );
 
   const bestTranslationByPost = new Map<
     string,
@@ -174,26 +185,34 @@ export async function GET(request: Request) {
   for (const row of translationRows ?? []) {
     const pid = row.post_id as string;
     const text = (row.text as string | null) ?? "";
-    if (!text.trim()) continue;
+    const audioPath = (row.audio_path as string | null) ?? null;
+    if (!text.trim() || !audioPath) continue;
+
+    // Ensure cached TTS audio matches the sender's gender-selected speaker
+    if (isAllowedPipelineLanguage(viewerLanguage)) {
+      const senderId = postSenderById.get(pid);
+      const senderGender = senderId ? senderGenderById.get(senderId) ?? null : null;
+      const expectedSpeaker = pickDefaultSpeaker(viewerLanguage, undefined, senderGender);
+      const speakerTag = `_${expectedSpeaker.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+      if (!audioPath.includes(speakerTag)) {
+        continue;
+      }
+    }
+
     const candidate = {
       language: (row.language as string) || viewerLanguage,
       speech_pace: Number(row.speech_pace ?? 1.0),
       text,
-      audio_path: (row.audio_path as string | null) ?? null,
+      audio_path: audioPath,
     };
     const existing = bestTranslationByPost.get(pid);
     if (!existing) {
       bestTranslationByPost.set(pid, candidate);
       continue;
     }
-    const existingHasAudio = Boolean(existing.audio_path);
-    const candidateHasAudio = Boolean(candidate.audio_path);
     const existingIsNormal = existing.speech_pace === 1.0;
     const candidateIsNormal = candidate.speech_pace === 1.0;
-    if (
-      (!existingHasAudio && candidateHasAudio) ||
-      (existingHasAudio === candidateHasAudio && !existingIsNormal && candidateIsNormal)
-    ) {
+    if (!existingIsNormal && candidateIsNormal) {
       bestTranslationByPost.set(pid, candidate);
     }
   }

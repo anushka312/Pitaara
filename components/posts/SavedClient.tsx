@@ -137,7 +137,7 @@ export function SavedClient({
                 {photoSaves.slice(0, filter === "photos" ? 12 : 2).map((post) => (
                   <Link
                     key={`grid-${post.id}`}
-                    href={`/chat/${post.circle_id}`}
+                    href={`/saved/${post.id}`}
                     className="flex h-[160px] flex-none items-center justify-center overflow-hidden rounded-[18px] bg-[#E7DFD6]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -175,7 +175,7 @@ export function SavedClient({
                       <AvatarCircle name={name} />
                     </button>
                     <Link
-                      href={`/chat/${post.circle_id}`}
+                      href={`/saved/${post.id}`}
                       className="min-w-0 flex-1 leading-[1.45]"
                     >
                       <div className="truncate font-semibold text-[#1F1A1D]">

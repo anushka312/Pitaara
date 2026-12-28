@@ -1,9 +1,9 @@
 import "server-only";
 import {
-  DEFAULT_TTS_SPEAKER,
   MAX_TTS_TEXT_CHARS,
   type SarvamTtsLanguage,
   isAllowedPipelineLanguage,
+  pickDefaultSpeaker,
   synthesizeSpeech,
   transcribeAudio,
   translateTextForPipeline,
@@ -268,21 +268,36 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Cache check: look up by (post_id, language) — generate on demand if target language changed
+  // Fetch sender gender BEFORE cache check so stale wrong-gender TTS cache rows regenerate automatically.
+  const { data: senderRow } = await admin
+    .from("users")
+    .select("gender")
+    .eq("id", post.sender_id as string)
+    .maybeSingle();
+
+  const senderGender = (senderRow?.gender as string | null) ?? null;
+  const expectedSpeaker = pickDefaultSpeaker(safeTarget, speakerOverride, senderGender);
+  const expectedAudioPath =
+    normalizedPace === 1.0
+      ? `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(expectedSpeaker)}.mp3`
+      : `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(expectedSpeaker)}_${normalizedPace.toFixed(2)}.mp3`;
+
+  // Cache check: look up by (post_id, language) AND matching speaker audio path
   const { data: cachedRows } = await admin
     .from("translations")
     .select("*")
     .eq("post_id", postId)
     .eq("language", safeTarget)
     .order("speech_pace", { ascending: true })
-    .limit(5);
+    .limit(10);
 
   const cachedMatch =
     (cachedRows ?? []).find(
-      (row) => Number(row.speech_pace ?? 1.0) === normalizedPace && row.text
-    ) ??
-    (cachedRows ?? []).find((row) => normalizedPace === 1.0 && row.text) ??
-    null;
+      (row) =>
+        Number(row.speech_pace ?? 1.0) === normalizedPace &&
+        row.text &&
+        row.audio_path === expectedAudioPath
+    ) ?? null;
 
   if (cachedMatch && cachedMatch.text) {
     const cachedAudioPath = (cachedMatch.audio_path as string | null) ?? null;
@@ -303,7 +318,7 @@ export async function runVoiceTranslationPipeline({
         audioPath: cachedAudioPath,
         audioUrl: cachedAudioUrl,
         model: null,
-        speaker: DEFAULT_TTS_SPEAKER,
+        speaker: expectedSpeaker,
         translationUnavailable: false,
         failedStep: null,
         warning: null,
@@ -320,17 +335,8 @@ export async function runVoiceTranslationPipeline({
 
   let translatedText = "";
   let usedModel = "mayura:v1";
-  let senderGender: string | null = null;
 
   try {
-    const { data: senderRow } = await admin
-      .from("users")
-      .select("gender")
-      .eq("id", post.sender_id as string)
-      .maybeSingle();
-
-    senderGender = (senderRow?.gender as string | null) ?? null;
-
     const translated = await translateTextForPipeline({
       text: transcript,
       sourceLanguage: detectedLanguage,
@@ -367,7 +373,7 @@ export async function runVoiceTranslationPipeline({
   // Step 6: Synthesize speech with bulbul:v3 using the sender's gender-matched speaker
   let ttsAudioPath: string | null = null;
   let ttsAudioUrl: string | null = null;
-  let ttsSpeaker = DEFAULT_TTS_SPEAKER;
+  let ttsSpeaker = expectedSpeaker;
 
   try {
     const speech = await synthesizeSpeech({
@@ -383,8 +389,8 @@ export async function runVoiceTranslationPipeline({
 
     const storagePath =
       normalizedPace === 1.0
-        ? `translations/${postId}/${sanitizeKeySegment(safeTarget)}.mp3`
-        : `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${normalizedPace.toFixed(2)}.mp3`;
+        ? `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(ttsSpeaker)}.mp3`
+        : `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(ttsSpeaker)}_${normalizedPace.toFixed(2)}.mp3`;
 
     const uploaded = await uploadPrivateFile({
       path: storagePath,

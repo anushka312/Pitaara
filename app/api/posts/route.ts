@@ -50,6 +50,9 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const circleId = searchParams.get("circle_id")?.trim() || null;
   const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+  const deliveryParam = searchParams.get("delivery")?.trim().toLowerCase();
+  const deliveryFilter: "now" | "recap" | "all" =
+    deliveryParam === "all" || deliveryParam === "recap" ? deliveryParam : "now";
 
   let targetCircleIds: string[];
   if (circleId) {
@@ -72,12 +75,18 @@ export async function GET(request: Request) {
   }
 
   const admin = createAdminClient();
-  const { data: rawPosts, error } = await admin
+  let query = admin
     .from("posts")
     .select("*")
     .in("circle_id", targetCircleIds)
     .order("created_at", { ascending: order === "asc" })
     .limit(100);
+
+  if (deliveryFilter !== "all") {
+    query = query.eq("delivery", deliveryFilter);
+  }
+
+  const { data: rawPosts, error } = await query;
 
   if (error) {
     console.error("GET /api/posts error:", error.message);
@@ -89,6 +98,7 @@ export async function GET(request: Request) {
 
   // Strictly filter out other people's drafts and unreleased recap posts
   const visiblePosts = ((rawPosts ?? []) as Post[]).filter((post) => {
+    if (deliveryFilter === "now" && post.delivery === "recap") return false;
     if (post.sender_id === auth.profile.id) return true;
     return post.status === "shared" && isPostReleased(post.release_at);
   });
