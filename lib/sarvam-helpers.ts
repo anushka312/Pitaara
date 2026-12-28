@@ -112,69 +112,40 @@ export function isAllowedPipelineLanguage(
 }
 
 /**
- * Default bulbul:v4-flash speakers:
- * - Male / default: "shubh"
- * - Female: "ishita_en_social" (aditi also allowed if explicitly chosen)
+ * Default bulbul:v4-flash persona IDs (REQUIRED by Sarvam: v3 short names like "shubh"
+ * return HTTP 400 when sent with model="bulbul:v4-flash").
+ * - Male / default: "shubh_enhi_ads"
+ * - Female: "ishita_en_social"
  */
-export const DEFAULT_TTS_SPEAKER = "shubh";
+export const DEFAULT_TTS_SPEAKER = "shubh_enhi_ads";
 export const DEFAULT_FEMALE_TTS_SPEAKER = "ishita_en_social";
 
-export const VERIFIED_BULBUL_V3_SPEAKERS = new Set([
-  "shubh",
+export const VERIFIED_BULBUL_V4_SPEAKERS = new Set([
+  "shubh_enhi_ads",
   "ishita_en_social",
-  "aditi",
-  "aditya",
-  "ritu",
-  "priya",
-  "neha",
-  "rahul",
-  "pooja",
-  "rohan",
-  "simran",
-  "kavya",
-  "amit",
-  "dev",
-  "ishita",
-  "shreya",
-  "ratan",
-  "varun",
-  "manan",
-  "sumit",
-  "roopa",
-  "kabir",
-  "aayan",
-  "ashutosh",
-  "advait",
-  "anand",
-  "tanya",
-  "tarun",
-  "sunny",
-  "mani",
-  "gokul",
-  "vijay",
-  "shruti",
-  "suhani",
-  "mohit",
-  "kavitha",
-  "rehan",
-  "soham",
-  "rupali",
+  "ishita_hi_ads",
+  "ishita_hi_devotional",
+  "ritu_hi_customer",
+  "simran_en_customer",
+  "shubh_hi_devotional",
 ]);
+
+export const VERIFIED_BULBUL_V3_SPEAKERS = VERIFIED_BULBUL_V4_SPEAKERS;
 
 export const VERIFIED_SPEAKERS_BY_LANGUAGE: Partial<
   Record<SarvamTtsLanguage, { default: string; male?: string; female?: string }>
 > = {
-  "en-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "hi-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "bn-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "gu-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "kn-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "ml-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "mr-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "od-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "pa-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "ta-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
-  "te-IN": { default: "shubh", male: "shubh", female: "ishita_en_social" },
+  "en-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "hi-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "bn-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "gu-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "kn-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "ml-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "mr-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "od-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "pa-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "ta-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
+  "te-IN": { default: "shubh_enhi_ads", male: "shubh_enhi_ads", female: "ishita_en_social" },
 };
 
 export function normalizeSpeakerGender(
@@ -193,7 +164,7 @@ export function pickDefaultSpeaker(
   gender?: string | null
 ): string {
   const custom = preferredVoiceId?.trim().toLowerCase();
-  if (custom && VERIFIED_BULBUL_V3_SPEAKERS.has(custom)) return custom;
+  if (custom && VERIFIED_BULBUL_V4_SPEAKERS.has(custom)) return custom;
 
   const entry = VERIFIED_SPEAKERS_BY_LANGUAGE[languageCode];
   if (!entry) return DEFAULT_TTS_SPEAKER;
