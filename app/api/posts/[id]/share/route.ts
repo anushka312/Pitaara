@@ -103,8 +103,8 @@ export async function POST(
   let translationUnavailable = false;
   let translationStatus: "none" | "processing" | "ready" | "unavailable" = "none";
 
-  // Trigger voice message translation pipeline for receivers' preferred languages
-  if (shared.kind === "voice" && (shared.audio_path || shared.original_text)) {
+  // Trigger server-side translation pipeline for BOTH voice and text posts across receivers' languages
+  if (shared.audio_path || shared.original_text) {
     translationStatus = "processing";
     await updatePostTranslationState(admin, id, {
       translation_status: "processing",
@@ -132,16 +132,26 @@ export async function POST(
         )
       );
 
-      for (const targetLang of targetLanguages) {
-        const result = await runVoiceTranslationPipeline({
-          postId: id,
-          targetLanguage: targetLang,
+      if (targetLanguages.length > 0) {
+        const settled = await Promise.allSettled(
+          targetLanguages.map((targetLang) =>
+            runVoiceTranslationPipeline({
+              postId: id,
+              targetLanguage: targetLang,
+            })
+          )
+        );
+        translationUnavailable = settled.some(
+          (entry) => entry.status === "rejected" || entry.value.translationUnavailable
+        );
+        translationStatus = translationUnavailable ? "unavailable" : "ready";
+      } else {
+        translationStatus = "ready";
+        await updatePostTranslationState(admin, id, {
+          translation_status: "ready",
+          translation_error: null,
         });
-        if (result.translationUnavailable) {
-          translationUnavailable = true;
-        }
       }
-      translationStatus = translationUnavailable ? "unavailable" : "ready";
     } else {
       translationStatus = "ready";
       await updatePostTranslationState(admin, id, {

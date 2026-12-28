@@ -41,6 +41,7 @@ interface ChatPost {
   photo_url: string | null;
   is_mine: boolean;
   saved_by_me?: boolean;
+  translation?: TranslationCache | null;
   sender: {
     id: string;
     name: string;
@@ -141,6 +142,13 @@ export function ChatClient({
       seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
       initialLoadedRef.current = true;
       setPosts(nextPosts);
+      const seeded: Record<string, TranslationCache> = {};
+      for (const p of nextPosts) {
+        if (p.translation && p.translation.text) seeded[p.id] = p.translation;
+      }
+      if (Object.keys(seeded).length > 0) {
+        setTranslations((prev) => ({ ...seeded, ...prev }));
+      }
       if (recapRes.ok) {
         const recapData = (await recapRes.json()) as {
           circles?: Array<{ waiting_count: number }>;
@@ -171,6 +179,13 @@ export function ChatClient({
         seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
         initialLoadedRef.current = true;
         setPosts(nextPosts);
+        const seeded: Record<string, TranslationCache> = {};
+        for (const p of nextPosts) {
+          if (p.translation && p.translation.text) seeded[p.id] = p.translation;
+        }
+        if (Object.keys(seeded).length > 0) {
+          setTranslations((prev) => ({ ...seeded, ...prev }));
+        }
         if (recapRes.ok) {
           const recapData = (await recapRes.json()) as {
             circles?: Array<{ waiting_count: number }>;
@@ -203,6 +218,13 @@ export function ChatClient({
         if (!active || !postsRes.ok) return;
         const postsData = (await postsRes.json()) as { posts?: ChatPost[] };
         const nextPosts = (postsData.posts ?? []).filter((p) => p.delivery !== "recap");
+        const seeded: Record<string, TranslationCache> = {};
+        for (const p of nextPosts) {
+          if (p.translation && p.translation.text) seeded[p.id] = p.translation;
+        }
+        if (Object.keys(seeded).length > 0) {
+          setTranslations((prev) => ({ ...seeded, ...prev }));
+        }
         const brandNewFromOthers = nextPosts.filter(
           (p) => !seenPostIdsRef.current.has(p.id) && !p.is_mine
         );

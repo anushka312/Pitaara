@@ -10,6 +10,8 @@ import {
   MAX_AUDIO_BYTES,
   MAX_AUDIO_DURATION_SECONDS,
   MAX_REWRITE_INPUT_CHARS,
+  isAllowedPipelineLanguage,
+  pickDefaultSpeaker,
 } from "@/lib/sarvam";
 import { updatePostTranslationState } from "@/lib/voice-pipeline";
 import {
@@ -114,16 +116,18 @@ export async function GET(request: Request) {
   );
 
   const postIds = visiblePosts.map((p) => p.id);
+  const viewerLanguage = auth.profile.language || "en-IN";
 
   const [
     { data: senders },
     { data: circles },
     { data: replyTargets },
     { data: saveRows },
+    { data: translationRows },
   ] = await Promise.all([
     admin
       .from("users")
-      .select("id, name, username, phone, photo_path")
+      .select("id, name, username, phone, photo_path, gender")
       .in("id", senderIds),
     admin.from("circles").select("id, name, type").in("id", circleIds),
     replyIds.length > 0
@@ -137,11 +141,74 @@ export async function GET(request: Request) {
       .select("post_id")
       .eq("user_id", auth.profile.id)
       .in("post_id", postIds),
+    admin
+      .from("translations")
+      .select("post_id, language, style, speech_pace, text, audio_path")
+      .in("post_id", postIds)
+      .eq("language", viewerLanguage),
   ]);
+
+  const senderGenderById = new Map<string, string | null>(
+    (senders ?? []).map((s) => [s.id as string, (s.gender as string | null) ?? null])
+  );
+  const postById = new Map(visiblePosts.map((p) => [p.id, p]));
+
+  const bestTranslationByPost = new Map<
+    string,
+    {
+      language: string;
+      speech_pace: number;
+      text: string;
+      audio_path: string | null;
+    }
+  >();
+
+  for (const row of translationRows ?? []) {
+    const pid = row.post_id as string;
+    const text = (row.text as string | null) ?? "";
+    const audioPath = (row.audio_path as string | null) ?? null;
+    if (!text.trim()) continue;
+    const postObj = postById.get(pid);
+    if (!postObj) continue;
+
+    // For voice posts that have audio, verify the cached audio matches the sender's speaker.
+    // Still allow text-only cached rows as a fallback (e.g. if TTS failed).
+    if (audioPath && postObj.kind === "voice" && isAllowedPipelineLanguage(viewerLanguage)) {
+      const senderGender = senderGenderById.get(postObj.sender_id) ?? null;
+      const expectedSpeaker = pickDefaultSpeaker(viewerLanguage, undefined, senderGender);
+      const speakerTag = `_${expectedSpeaker.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+      if (!audioPath.includes(speakerTag)) {
+        continue;
+      }
+    }
+
+    const candidate = {
+      language: (row.language as string) || viewerLanguage,
+      speech_pace: Number(row.speech_pace ?? 1.0),
+      text,
+      audio_path: audioPath,
+    };
+    const existing = bestTranslationByPost.get(pid);
+    if (!existing) {
+      bestTranslationByPost.set(pid, candidate);
+      continue;
+    }
+    const existingHasAudio = Boolean(existing.audio_path);
+    const candidateHasAudio = Boolean(candidate.audio_path);
+    const existingIsNormal = existing.speech_pace === 1.0;
+    const candidateIsNormal = candidate.speech_pace === 1.0;
+    if (
+      (!existingHasAudio && candidateHasAudio) ||
+      (existingHasAudio === candidateHasAudio && !existingIsNormal && candidateIsNormal)
+    ) {
+      bestTranslationByPost.set(pid, candidate);
+    }
+  }
 
   const signedMap = await createSignedMediaUrls([
     ...visiblePosts.flatMap((p) => [p.audio_path, p.photo_path]),
     ...(senders ?? []).map((s) => (s.photo_path as string | null) ?? null),
+    ...Array.from(bestTranslationByPost.values()).map((tr) => tr.audio_path),
   ]);
 
   const savedSet = new Set((saveRows ?? []).map((s) => s.post_id as string));
@@ -168,6 +235,10 @@ export async function GET(request: Request) {
     const circle = circleMap.get(post.circle_id);
     const replyTarget = post.reply_to ? replyMap.get(post.reply_to) : null;
     const senderPhotoPath = (sender?.photo_path as string | null) ?? null;
+    const cachedTranslation = bestTranslationByPost.get(post.id) ?? null;
+    const translatedAudioUrl = cachedTranslation?.audio_path
+      ? signedMap.get(cachedTranslation.audio_path) ?? null
+      : null;
 
     return {
       ...post,
@@ -198,6 +269,15 @@ export async function GET(request: Request) {
         : null,
       audio_url: post.audio_path ? signedMap.get(post.audio_path) ?? null : null,
       photo_url: post.photo_path ? signedMap.get(post.photo_path) ?? null : null,
+      translation: cachedTranslation
+        ? {
+            text: cachedTranslation.text,
+            audio_url: translatedAudioUrl,
+            language: cachedTranslation.language,
+            speech_pace: cachedTranslation.speech_pace,
+            cached: true,
+          }
+        : null,
     };
   });
 
@@ -485,7 +565,7 @@ export async function POST(request: Request) {
       audio_path: audioPath,
       photo_path: photoPath,
       original_text: originalText,
-      original_language: originalLanguage ?? auth.profile.language,
+      original_language: originalLanguage ?? (kind === "voice" ? auth.profile.language : null),
       delivery,
       release_at: null,
       status: "draft",

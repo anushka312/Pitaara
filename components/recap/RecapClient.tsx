@@ -224,19 +224,27 @@ export function RecapClient({
   }, [activeCircle?.name, groups, t.pitaaraTitle, t.sealedLabel, totalWaiting]);
 
   async function handleOpenNowDemo() {
-    if (!activeCircle) return;
+    const targets = selectedCircleId
+      ? activeCircle && activeCircle.is_creator && activeCircle.waiting_count > 0
+        ? [activeCircle]
+        : []
+      : circles.filter((c) => c.is_creator && c.waiting_count > 0);
+    if (targets.length === 0) return;
+
     setOpeningDemo(true);
     setError(null);
     try {
-      const res = await fetch("/api/recap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ circle_id: activeCircle.id }),
-      });
-      const data = (await res.json()) as { opened_count?: number; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? t.errorGeneric);
-        return;
+      for (const target of targets) {
+        const res = await fetch("/api/recap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ circle_id: target.id }),
+        });
+        const data = (await res.json()) as { opened_count?: number; error?: string };
+        if (!res.ok) {
+          setError(data.error ?? t.errorGeneric);
+          return;
+        }
       }
       await loadRecap(selectedCircleId);
       setStage("opening");
@@ -298,18 +306,21 @@ export function RecapClient({
     [t.errorGeneric, translations]
   );
 
-  // Automatically run the voice translation pipeline when opening a Pitaara voice moment
+  // Automatically run the translation pipeline when opening a Pitaara moment (voice OR text)
   // that doesn't already have a cached translation for the user's preferred language.
   useEffect(() => {
     if (stage !== "moment") return;
     const activeGroup = groups[groupIndex];
     const activePost = activeGroup?.posts[postIndex] ?? activeGroup?.posts[0];
-    if (!activePost || activePost.kind !== "voice") return;
-    if (translations[activePost.id]?.audio_url) return;
+    if (!activePost) return;
+    if (!activePost.original_text && !activePost.audio_url) return;
+    const existingTr = translations[activePost.id];
+    if (existingTr?.text && (activePost.kind === "text" || existingTr.audio_url)) return;
     if (autoAttemptedRef.current.has(activePost.id)) return;
     if (showOriginalByPost[activePost.id]) return;
     if (
       activePost.original_language &&
+      activePost.original_language !== "unknown" &&
       activePost.original_language.toLowerCase() === lang.toLowerCase()
     ) {
       return;
@@ -856,24 +867,34 @@ export function RecapClient({
           {groups.length > 0 && totalWaiting === 0 ? t.openThePitaara : t.addMoment}
         </BigButton>
 
-        {activeCircle && activeCircle.is_creator && totalWaiting > 0 ? (
-          <BigButton
-            variant="ghost"
-            disabled={openingDemo}
-            onClick={() => void handleOpenNowDemo()}
-            className="text-[#1F1A1D]"
-          >
-            {openingDemo ? t.opening : t.openNowDemo}
-          </BigButton>
-        ) : groups.length > 0 ? (
-          <BigButton
-            variant="ghost"
-            onClick={() => setStage("inside")}
-            className="text-[#1F1A1D]"
-          >
-            {t.seeThisWeek}
-          </BigButton>
-        ) : null}
+        {(() => {
+          const canOpenNow = selectedCircleId
+            ? Boolean(activeCircle && activeCircle.is_creator && activeCircle.waiting_count > 0)
+            : circles.some((c) => c.is_creator && c.waiting_count > 0);
+          return (
+            <>
+              {canOpenNow ? (
+                <BigButton
+                  variant="ghost"
+                  disabled={openingDemo}
+                  onClick={() => void handleOpenNowDemo()}
+                  className="text-[#1F1A1D]"
+                >
+                  {openingDemo ? t.opening : t.openNowDemo}
+                </BigButton>
+              ) : null}
+              {groups.length > 0 ? (
+                <BigButton
+                  variant="ghost"
+                  onClick={() => setStage("inside")}
+                  className="text-[#1F1A1D]"
+                >
+                  {t.seeThisWeek}
+                </BigButton>
+              ) : null}
+            </>
+          );
+        })()}
       </div>
 
       {renderModals()}
