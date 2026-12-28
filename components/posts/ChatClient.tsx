@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from "react";
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import {
   ChevronLeftIcon,
@@ -14,8 +14,10 @@ import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { RecordModal } from "@/components/record/RecordModal";
+import { COMMON_TIMEZONES, DEFAULT_TIMEZONE, RECAP_DAY_OPTIONS } from "@/lib/circles";
 import { formatRecapShort, languageLabel, sanitizeTelHref } from "@/lib/format";
 import { shareOrCopyInvite } from "@/lib/share";
+import type { RecapDay } from "@/lib/types";
 
 interface ChatMember {
   user_id: string;
@@ -69,6 +71,8 @@ export function ChatClient({
   inviteCode,
   recapDay,
   recapTime,
+  timezone = DEFAULT_TIMEZONE,
+  isCreator = false,
   members,
   myUserId,
 }: {
@@ -78,6 +82,8 @@ export function ChatClient({
   inviteCode: string;
   recapDay: string;
   recapTime: string;
+  timezone?: string;
+  isCreator?: boolean;
   members: ChatMember[];
   myUserId: string;
 }) {
@@ -99,6 +105,18 @@ export function ChatClient({
   const [inviteUsername, setInviteUsername] = useState("");
   const [inviteStatus, setInviteStatus] = useState<string | null>(null);
 
+  // Schedule state (creator can edit for existing family/friends circles)
+  const [activeDay, setActiveDay] = useState<RecapDay>((recapDay as RecapDay) || "sunday");
+  const [activeTime, setActiveTime] = useState(recapTime.slice(0, 5) || "18:00");
+  const [activeTimezone, setActiveTimezone] = useState(timezone || DEFAULT_TIMEZONE);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleStatus, setScheduleStatus] = useState<string | null>(null);
+
+  // In-app live update toast
+  const [liveNotice, setLiveNotice] = useState<string | null>(null);
+  const seenPostIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadedRef = useRef(false);
+
   const otherMember =
     circleType === "direct"
       ? members.find((m) => m.user_id !== myUserId) ?? members[0] ?? null
@@ -119,7 +137,10 @@ export function ChatClient({
         setError(postsData.error ?? t.errorGeneric);
         return;
       }
-      setPosts(postsData.posts ?? []);
+      const nextPosts = postsData.posts ?? [];
+      seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
+      initialLoadedRef.current = true;
+      setPosts(nextPosts);
       if (recapRes.ok) {
         const recapData = (await recapRes.json()) as {
           circles?: Array<{ waiting_count: number }>;
@@ -146,7 +167,10 @@ export function ChatClient({
           setError(postsData.error ?? t.errorGeneric);
           return;
         }
-        setPosts(postsData.posts ?? []);
+        const nextPosts = postsData.posts ?? [];
+        seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
+        initialLoadedRef.current = true;
+        setPosts(nextPosts);
         if (recapRes.ok) {
           const recapData = (await recapRes.json()) as {
             circles?: Array<{ waiting_count: number }>;
@@ -164,6 +188,76 @@ export function ChatClient({
       cancelled = true;
     };
   }, [circleId, t.errorGeneric]);
+
+  // Lightweight live polling (every 10s while tab is visible) for new messages & translation updates
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (!initialLoadedRef.current) return;
+      try {
+        const [postsRes, recapRes] = await Promise.all([
+          fetch(`/api/posts?circle_id=${encodeURIComponent(circleId)}&order=asc`),
+          fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`),
+        ]);
+        if (!active || !postsRes.ok) return;
+        const postsData = (await postsRes.json()) as { posts?: ChatPost[] };
+        const nextPosts = postsData.posts ?? [];
+        const brandNewFromOthers = nextPosts.filter(
+          (p) => !seenPostIdsRef.current.has(p.id) && !p.is_mine
+        );
+        if (brandNewFromOthers.length > 0) {
+          const senderName = brandNewFromOthers[0].sender?.name ?? "Someone";
+          setLiveNotice(`New message from ${senderName}`);
+          setTimeout(() => setLiveNotice(null), 4000);
+        }
+        seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
+        setPosts(nextPosts);
+        if (recapRes.ok) {
+          const recapData = (await recapRes.json()) as {
+            circles?: Array<{ waiting_count: number }>;
+          };
+          if (active) setWaitingCount(recapData.circles?.[0]?.waiting_count ?? 0);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+    const interval = setInterval(() => void poll(), 10000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [circleId]);
+
+  async function handleSaveSchedule(e: FormEvent) {
+    e.preventDefault();
+    setSavingSchedule(true);
+    setScheduleStatus(null);
+    try {
+      const res = await fetch("/api/circles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          circle_id: circleId,
+          recap_day: activeDay,
+          recap_time: activeTime,
+          timezone: activeTimezone,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setScheduleStatus(data.error ?? "Could not update schedule.");
+        return;
+      }
+      setScheduleStatus("Schedule saved!");
+      setTimeout(() => setScheduleStatus(null), 2500);
+    } catch {
+      setScheduleStatus("Could not reach the server.");
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
 
   async function handleTranslate(post: ChatPost) {
     if (translations[post.id]) {
@@ -397,8 +491,68 @@ export function ChatClient({
             {inviteStatus ? (
               <p className="text-[12px] font-semibold text-[#2F6B1F]">{inviteStatus}</p>
             ) : null}
+
+            {isCreator ? (
+              <form
+                onSubmit={(e) => void handleSaveSchedule(e)}
+                className="space-y-2.5 border-t border-[#F1E6D6] pt-3"
+              >
+                <div className="text-[13px] font-bold text-[#1F1A1D]">
+                  Edit box schedule
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Recap day"
+                    value={activeDay}
+                    onChange={(e) => setActiveDay(e.target.value as RecapDay)}
+                    className="pitaara-input h-[40px] px-2.5 text-[13px]"
+                  >
+                    {RECAP_DAY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="time"
+                    aria-label="Recap time"
+                    value={activeTime}
+                    onChange={(e) => setActiveTime(e.target.value)}
+                    className="pitaara-input h-[40px] px-2.5 text-[13px]"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Timezone"
+                    value={activeTimezone}
+                    onChange={(e) => setActiveTimezone(e.target.value)}
+                    className="pitaara-input h-[40px] min-w-0 flex-1 px-2.5 text-[13px]"
+                  >
+                    {COMMON_TIMEZONES.map((tz) => (
+                      <option key={tz.value} value={tz.value}>
+                        {tz.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={savingSchedule}
+                    className="pitaara-btn-primary h-[40px] shrink-0 cursor-pointer rounded-[10px] px-3.5 text-[13px] font-bold text-white disabled:opacity-55"
+                  >
+                    {savingSchedule ? "Saving…" : "Save"}
+                  </button>
+                </div>
+                {scheduleStatus ? (
+                  <p className="m-0 text-[12px] font-semibold text-[#2F6B1F]">
+                    {scheduleStatus}
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
           </div>
         ) : null}
+
+        {liveNotice ? <Message tone="info">{liveNotice}</Message> : null}
 
         {circleType !== "direct" ? (
           <Link
@@ -406,7 +560,7 @@ export function ChatClient({
             className="flex h-[48px] flex-none items-center justify-center rounded-[14px] border border-[#F0D48A] bg-[#FFF3C9] px-4 text-[14px] font-semibold text-[#1F1A1D]"
           >
             {waitingCount} {waitingCount === 1 ? "moment" : "moments"} in the box · opens{" "}
-            {formatRecapShort(recapDay, recapTime)} ›
+            {formatRecapShort(activeDay, activeTime)} ›
           </Link>
         ) : null}
 

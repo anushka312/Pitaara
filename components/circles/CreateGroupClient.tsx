@@ -8,6 +8,12 @@ import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
+import {
+  COMMON_TIMEZONES,
+  DEFAULT_RECAP_DAY,
+  DEFAULT_TIMEZONE,
+  RECAP_DAY_OPTIONS,
+} from "@/lib/circles";
 import type { RecapDay } from "@/lib/types";
 
 interface CircleMemberSummary {
@@ -26,14 +32,16 @@ interface CircleItem {
 }
 
 /**
- * Exact CreateGroup screen from pitaara-ui_(1).html.
+ * CreateGroup screen wired to POST /api/circles with full 7-day, 18:00 default,
+ * and timezone picker.
  */
 export function CreateGroupClient({ myUserId }: { myUserId: string }) {
   const router = useRouter();
   const [groupName, setGroupName] = useState("");
   const [groupType, setGroupType] = useState<"family" | "friends">("family");
-  const [recapDay, setRecapDay] = useState<RecapDay>("sunday");
-  const [recapTime, setRecapTime] = useState("16:00");
+  const [recapDay, setRecapDay] = useState<RecapDay>(DEFAULT_RECAP_DAY);
+  const [recapTime, setRecapTime] = useState("18:00");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [friends, setFriends] = useState<CircleMemberSummary[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(true);
   const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
@@ -146,7 +154,7 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
           usernames: selectedUsernames,
           recap_day: recapDay,
           recap_time: recapTime,
-          timezone: "Asia/Kolkata",
+          timezone,
         }),
       });
       const data = (await res.json()) as { circle?: { id: string }; error?: string };
@@ -162,9 +170,6 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
       setSubmitting(false);
     }
   }
-
-  const quickDay: RecapDay =
-    recapDay === "friday" || recapDay === "saturday" ? recapDay : "sunday";
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-dvh flex-col">
@@ -211,28 +216,48 @@ export function CreateGroupClient({ myUserId }: { myUserId: string }) {
           />
         </div>
 
-        <div className="flex flex-col gap-[6px]">
-          <SectionHeader title="Box opens on" />
-          <SegmentedToggle
-            ariaLabel="Recap day"
-            value={quickDay}
-            onChange={setRecapDay}
-            options={[
-              { value: "sunday", label: "Sunday" },
-              { value: "friday", label: "Friday" },
-              { value: "saturday", label: "Saturday" },
-            ]}
-          />
+        <div className="grid grid-cols-2 gap-[10px]">
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            Box opens on
+            <select
+              aria-label="Recap day"
+              value={recapDay}
+              onChange={(e) => setRecapDay(e.target.value as RecapDay)}
+              className="pitaara-input h-[50px] px-3"
+            >
+              {RECAP_DAY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            Time
+            <input
+              type="time"
+              value={recapTime}
+              onChange={(e) => setRecapTime(e.target.value)}
+              className="pitaara-input h-[50px] px-[14px]"
+            />
+          </label>
         </div>
 
         <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
-          Time
-          <input
-            type="time"
-            value={recapTime}
-            onChange={(e) => setRecapTime(e.target.value)}
-            className="pitaara-input h-[50px] px-[14px]"
-          />
+          Timezone
+          <select
+            aria-label="Timezone"
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className="pitaara-input h-[50px] px-3"
+          >
+            {COMMON_TIMEZONES.map((tz) => (
+              <option key={tz.value} value={tz.value}>
+                {tz.label}
+              </option>
+            ))}
+          </select>
         </label>
 
         <SectionHeader

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { PhoneIcon, PlusIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
@@ -65,6 +65,9 @@ export function PeopleClient({
   const [showJoin, setShowJoin] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [liveNotice, setLiveNotice] = useState<string | null>(null);
+  const seenInviteIdsRef = useRef<Set<string>>(new Set());
+  const loadedOnceRef = useRef(false);
 
   const loadCircles = useCallback(async () => {
     setLoading(true);
@@ -76,7 +79,12 @@ export function PeopleClient({
         setError(data.error ?? t.errorGeneric);
         return;
       }
-      setCircles(data.circles ?? []);
+      const nextCircles = data.circles ?? [];
+      seenInviteIdsRef.current = new Set(
+        nextCircles.filter((c) => c.my_status === "invited").map((c) => c.id)
+      );
+      loadedOnceRef.current = true;
+      setCircles(nextCircles);
     } catch {
       setError(t.errorGeneric);
     } finally {
@@ -91,7 +99,14 @@ export function PeopleClient({
         const data = (await res.json()) as { circles?: CircleItem[]; error?: string };
         if (cancelled) return;
         if (!res.ok) setError(data.error ?? t.errorGeneric);
-        else setCircles(data.circles ?? []);
+        else {
+          const nextCircles = data.circles ?? [];
+          seenInviteIdsRef.current = new Set(
+            nextCircles.filter((c) => c.my_status === "invited").map((c) => c.id)
+          );
+          loadedOnceRef.current = true;
+          setCircles(nextCircles);
+        }
       })
       .catch(() => {
         if (!cancelled) setError(t.errorGeneric);
@@ -103,6 +118,36 @@ export function PeopleClient({
       cancelled = true;
     };
   }, [t.errorGeneric]);
+
+  // Lightweight live polling (every 12s while tab is visible) for incoming friend/group invites
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (!loadedOnceRef.current) return;
+      try {
+        const res = await fetch("/api/circles");
+        if (!active || !res.ok) return;
+        const data = (await res.json()) as { circles?: CircleItem[] };
+        const nextCircles = data.circles ?? [];
+        const nextInvites = nextCircles.filter((c) => c.my_status === "invited");
+        const hasNewInvite = nextInvites.some((c) => !seenInviteIdsRef.current.has(c.id));
+        if (hasNewInvite) {
+          setLiveNotice("New invite received!");
+          setTimeout(() => setLiveNotice(null), 4000);
+        }
+        seenInviteIdsRef.current = new Set(nextInvites.map((c) => c.id));
+        setCircles(nextCircles);
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+    const interval = setInterval(() => void poll(), 12000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   const pendingInvites = circles.filter((c) => c.my_status === "invited");
   const joinedDirect = circles.filter((c) => c.my_status === "joined" && c.type === "direct");
@@ -184,6 +229,7 @@ export function PeopleClient({
         ]}
       />
 
+      {liveNotice ? <Message tone="info">{liveNotice}</Message> : null}
       {error ? <Message tone="error">{error}</Message> : null}
       {success ? <Message tone="success">{success}</Message> : null}
 
