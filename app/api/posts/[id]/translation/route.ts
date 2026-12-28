@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { getJoinedCircle, isPostReleased } from "@/lib/circles-server";
-import { SUPPORTED_TTS_LANGUAGES, isAllowedPipelineLanguage } from "@/lib/sarvam";
+import {
+  SUPPORTED_TTS_LANGUAGES,
+  isAllowedPipelineLanguage,
+  mapStyleToMayuraMode,
+} from "@/lib/sarvam";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidUuid } from "@/lib/validation";
 import { runVoiceTranslationPipeline } from "@/lib/voice-pipeline";
@@ -59,10 +63,11 @@ async function getOrCreateTranslation(
     );
   }
 
-  const styleRaw =
+  const rawStyleInput =
     typeof overrides.style === "string" && overrides.style.trim()
-      ? overrides.style.trim().toLowerCase()
-      : "modern-colloquial";
+      ? overrides.style.trim()
+      : auth.profile.style || "warm";
+  const styleRaw = mapStyleToMayuraMode(rawStyleInput);
 
   const paceInput =
     overrides.speech_pace !== undefined &&

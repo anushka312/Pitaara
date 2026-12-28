@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { getNextReleaseAt } from "@/lib/circles";
 import { getJoinedCircle } from "@/lib/circles-server";
-import { isAllowedPipelineLanguage } from "@/lib/sarvam";
+import { isAllowedPipelineLanguage, mapStyleToMayuraMode } from "@/lib/sarvam";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidUuid } from "@/lib/validation";
 import {
@@ -121,23 +121,28 @@ export async function POST(
     if (receiverIds.length > 0) {
       const { data: receivers } = await admin
         .from("users")
-        .select("id, language")
+        .select("id, language, style")
         .in("id", receiverIds);
 
-      const targetLanguages = Array.from(
-        new Set(
-          (receivers ?? [])
-            .map((r) => (r.language as string | null) ?? "en-IN")
-            .filter((lang) => isAllowedPipelineLanguage(lang))
-        )
-      );
+      const targetMap = new Map<string, { language: string; style: string }>();
+      for (const r of receivers ?? []) {
+        const lang = (r.language as string | null) ?? "en-IN";
+        if (!isAllowedPipelineLanguage(lang)) continue;
+        const normalizedStyle = mapStyleToMayuraMode((r.style as string | null) ?? "warm");
+        targetMap.set(`${lang}:${normalizedStyle}`, {
+          language: lang,
+          style: normalizedStyle,
+        });
+      }
 
-      if (targetLanguages.length > 0) {
+      const targets = Array.from(targetMap.values());
+      if (targets.length > 0) {
         const settled = await Promise.allSettled(
-          targetLanguages.map((targetLang) =>
+          targets.map((target) =>
             runVoiceTranslationPipeline({
               postId: id,
-              targetLanguage: targetLang,
+              targetLanguage: target.language,
+              styleOverride: target.style,
             })
           )
         );
