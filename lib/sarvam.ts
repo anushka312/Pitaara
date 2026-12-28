@@ -58,6 +58,7 @@ export {
   SUPPORTED_STT_LANGUAGES,
   SUPPORTED_TTS_LANGUAGES,
   isAllowedPipelineLanguage,
+  mapStyleToMayuraMode,
   pickDefaultSpeaker,
   type MayuraMode,
   type SarvamSttLanguage,
@@ -470,7 +471,8 @@ export async function translateWithMayura({
 /**
  * Pipeline translation helper on POST /translate:
  * - Source language in the 11 allowed languages (or "auto"): mayura:v1,
- *   mode "modern-colloquial", max 1000 chars per request.
+ *   mode mapped from listener style (defaults to "classic-colloquial"),
+ *   output_script "spoken-form-in-native", numerals_format "native", max 1000 chars per request.
  * - Source language outside the 11 allowed languages (e.g. as-IN, ur-IN, ne-IN):
  *   sarvam-translate:v1, formal style only (omits colloquial mode), max 2000 chars per request.
  */
@@ -479,11 +481,13 @@ export async function translateTextForPipeline({
   sourceLanguage,
   targetLanguage,
   speakerGender,
+  style,
 }: {
   text: string;
   sourceLanguage: string;
   targetLanguage: SarvamTtsLanguage;
   speakerGender?: string | null;
+  style?: string | null;
 }): Promise<RewriteMomentResult> {
   const trimmed = text.trim();
   if (!trimmed) {
@@ -507,11 +511,13 @@ export async function translateTextForPipeline({
     : MAX_SARVAM_TRANSLATE_INPUT_CHARS;
   const chunks = splitTextIntoChunks(trimmed, maxChunkChars);
   const normalizedGender = normalizeSpeakerGender(speakerGender);
+  const resolvedMode = mapStyleToMayuraMode(style ?? "warm");
 
   const translatedChunks: string[] = [];
   let lastRequestId: string | null = null;
 
-  for (const chunk of chunks) {
+  for (let i = 0; i < chunks.length; i += 1) {
+    const chunk = chunks[i];
     const payload: Record<string, unknown> = {
       input: chunk,
       source_language_code: normalizedSource || "auto",
@@ -519,7 +525,7 @@ export async function translateTextForPipeline({
       model,
     };
     if (useMayura) {
-      payload.mode = "classic-colloquial";
+      payload.mode = resolvedMode;
       payload.output_script = "spoken-form-in-native";
       payload.numerals_format = "native";
     }

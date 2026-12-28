@@ -91,12 +91,19 @@ create table if not exists public.translations (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   language text not null,
-  style text not null default 'warm',
+  style text not null default 'classic-colloquial',
   speech_pace numeric(3, 2) not null default 1.00 check (speech_pace between 0.50 and 2.00),
+  speaker text,
+  sender_gender text,
   text text,
   audio_path text,
   unique (post_id, language, style, speech_pace)
 );
+
+-- Safe upgrade if public.translations already exists from an earlier run
+alter table public.translations
+  add column if not exists speaker text,
+  add column if not exists sender_gender text;
 
 -- 6. Saves (bookmarks kept by a user)
 create table if not exists public.saves (

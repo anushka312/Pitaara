@@ -326,8 +326,157 @@ await test("validates TTS pace and opus sample rate limits before calling Sarvam
   }
 });
 
+await test("integration matrix: sender gender controls TTS speaker, recipient language controls translation & TTS language", async () => {
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "test-mock-key";
+
+  const cases = [
+    {
+      label: "Male Hindi -> Female English",
+      senderGender: "Male",
+      source: "hi-IN",
+      target: "en-IN",
+      style: "warm",
+      expectedMode: "classic-colloquial",
+      expectedGender: "Male",
+      expectedSpeaker: "shubh_enhi_ads",
+      input: "आज मैंने चाय बनाई।",
+      translated: "I made tea today.",
+    },
+    {
+      label: "Female English -> Male Hindi",
+      senderGender: "Female",
+      source: "en-IN",
+      target: "hi-IN",
+      style: "respectful",
+      expectedMode: "formal",
+      expectedGender: "Female",
+      expectedSpeaker: "ishita_en_social",
+      input: "I will reach home by 7 PM.",
+      translated: "मैं शाम ७ बजे तक घर पहुँच जाऊँगी।",
+    },
+    {
+      label: "Male English -> Hindi (casual code-mixed)",
+      senderGender: "Male",
+      source: "en-IN",
+      target: "hi-IN",
+      style: "casual",
+      expectedMode: "code-mixed",
+      expectedGender: "Male",
+      expectedSpeaker: "shubh_enhi_ads",
+      input: "Office meeting finished early.",
+      translated: "Office meeting जल्दी खत्म हो गई।",
+    },
+    {
+      label: "Female Hindi -> English",
+      senderGender: "Female",
+      source: "hi-IN",
+      target: "en-IN",
+      style: "simple",
+      expectedMode: "classic-colloquial",
+      expectedGender: "Female",
+      expectedSpeaker: "ishita_en_social",
+      input: "मेरा दिन बहुत अच्छा रहा।",
+      translated: "My day went really well.",
+    },
+    {
+      label: "Missing gender -> Male fallback",
+      senderGender: null,
+      source: "hi-IN",
+      target: "ta-IN",
+      style: "warm",
+      expectedMode: "classic-colloquial",
+      expectedGender: undefined,
+      expectedSpeaker: "shubh_enhi_ads",
+      input: "नमस्ते!",
+      translated: "வணக்கம்!",
+    },
+    {
+      label: "Hinglish (auto) -> Hindi",
+      senderGender: "Female",
+      source: "auto",
+      target: "hi-IN",
+      style: "modern",
+      expectedMode: "modern-colloquial",
+      expectedGender: "Female",
+      expectedSpeaker: "ishita_en_social",
+      input: "Kal office mein 2 meetings thi aur chai break mila.",
+      translated: "कल ऑफिस में २ मीटिंग थीं और चाय ब्रेक मिला।",
+    },
+    {
+      label: "Hinglish (auto) -> English",
+      senderGender: "Male",
+      source: "auto",
+      target: "en-IN",
+      style: "warm",
+      expectedMode: "classic-colloquial",
+      expectedGender: "Male",
+      expectedSpeaker: "shubh_enhi_ads",
+      input: "Kal ghar jaldi aa jaunga, dinner ready rakhna.",
+      translated: "I will come home early tomorrow, keep dinner ready.",
+    },
+  ];
+
+  try {
+    for (const c of cases) {
+      let seenTranslatePayload = null;
+      let seenTtsPayload = null;
+
+      globalThis.fetch = async (url, init = {}) => {
+        if (String(url).endsWith("/translate")) {
+          seenTranslatePayload = JSON.parse(init.body);
+          return new Response(
+            JSON.stringify({ request_id: "req_tr", translated_text: c.translated }),
+            { status: 200 }
+          );
+        }
+        if (String(url).endsWith("/text-to-speech")) {
+          seenTtsPayload = JSON.parse(init.body);
+          return new Response(
+            JSON.stringify({
+              request_id: "req_tts",
+              audios: [Buffer.from(`mp3:${c.expectedSpeaker}:${c.target}`).toString("base64")],
+            }),
+            { status: 200 }
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      };
+
+      const tr = await sarvam.translateTextForPipeline({
+        text: c.input,
+        sourceLanguage: c.source,
+        targetLanguage: c.target,
+        speakerGender: c.senderGender,
+        style: c.style,
+      });
+      assert.equal(tr.text, c.translated, c.label);
+      assert.equal(seenTranslatePayload.mode, c.expectedMode, `${c.label} mode`);
+      assert.equal(seenTranslatePayload.speaker_gender, c.expectedGender, `${c.label} speaker_gender`);
+      assert.equal(seenTranslatePayload.output_script, "spoken-form-in-native", `${c.label} output_script`);
+      assert.equal(seenTranslatePayload.numerals_format, "native", `${c.label} numerals_format`);
+
+      const tts = await sarvam.synthesizeSpeech({
+        text: tr.text,
+        languageCode: c.target,
+        gender: c.senderGender,
+      });
+      assert.equal(seenTtsPayload.model, "bulbul:v4-flash", `${c.label} model`);
+      assert.equal(seenTtsPayload.text, c.translated, `${c.label} TTS receives translated text`);
+      assert.equal(seenTtsPayload.language_code, c.target, `${c.label} TTS target language`);
+      assert.equal(seenTtsPayload.speaker, c.expectedSpeaker, `${c.label} TTS speaker`);
+      assert.equal(tts.speaker, c.expectedSpeaker, `${c.label} returned speaker`);
+    }
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+  }
+});
+
 if (hasSarvamKey()) {
-  await test("LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v3)", async () => {
+  await test("LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v4-flash)", async () => {
     const tr = await sarvam.translateTextForPipeline({
       text: "Hello! How are you today?",
       sourceLanguage: "en-IN",
@@ -337,13 +486,14 @@ if (hasSarvamKey()) {
     const tts = await sarvam.synthesizeSpeech({
       text: tr.text,
       languageCode: "hi-IN",
-      speaker: "shubh",
+      gender: "Male",
     });
+    assert.equal(tts.speaker, "shubh_enhi_ads");
     assert.ok(tts.audioBuffer.length > 100);
   });
 } else {
   skip(
-    "LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v3)",
+    "LIVE Sarvam API calls (saaras:v4, mayura:v1, bulbul:v4-flash)",
     "SARVAM_API_KEY not set in .env.local"
   );
 }

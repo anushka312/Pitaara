@@ -3,6 +3,7 @@ import {
   MAX_TTS_TEXT_CHARS,
   type SarvamTtsLanguage,
   isAllowedPipelineLanguage,
+  mapStyleToMayuraMode,
   pickDefaultSpeaker,
   synthesizeSpeech,
   transcribeAudio,
@@ -34,6 +35,49 @@ export interface VoicePipelineResult {
 
 function sanitizeKeySegment(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 32);
+}
+
+/**
+ * Safely persists a row in public.translations including speaker and sender_gender.
+ * Falls back gracefully if the database hasn't added those columns yet.
+ */
+async function upsertTranslationRow(
+  admin: ReturnType<typeof createAdminClient>,
+  row: {
+    post_id: string;
+    language: string;
+    style: string;
+    speech_pace: number;
+    speaker: string;
+    sender_gender: string | null;
+    text: string;
+    audio_path: string | null;
+  }
+): Promise<void> {
+  const { error } = await admin
+    .from("translations")
+    .upsert(row, { onConflict: "post_id,language,style,speech_pace" });
+
+  if (error) {
+    if (error.message.includes("speaker") || error.message.includes("sender_gender")) {
+      const { error: fallbackError } = await admin.from("translations").upsert(
+        {
+          post_id: row.post_id,
+          language: row.language,
+          style: row.style,
+          speech_pace: row.speech_pace,
+          text: row.text,
+          audio_path: row.audio_path,
+        },
+        { onConflict: "post_id,language,style,speech_pace" }
+      );
+      if (fallbackError) {
+        console.warn(`[voice-pipeline] translation upsert fallback error:`, fallbackError.message);
+      }
+      return;
+    }
+    console.warn(`[voice-pipeline] translation upsert error:`, error.message);
+  }
 }
 
 /**
@@ -303,41 +347,57 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Fetch sender gender BEFORE cache check so stale wrong-gender TTS cache rows regenerate automatically.
+  // Fetch sender gender & voice preference BEFORE cache check so stale wrong-gender or
+  // wrong-speaker TTS cache rows regenerate automatically. Never use recipient gender.
   const { data: senderRow } = await admin
     .from("users")
-    .select("gender")
+    .select("gender, voice_id")
     .eq("id", post.sender_id as string)
     .maybeSingle();
 
   const senderGender = (senderRow?.gender as string | null) ?? null;
-  const expectedSpeaker = pickDefaultSpeaker(safeTarget, speakerOverride, senderGender);
+  const senderVoiceId = (senderRow?.voice_id as string | null) ?? null;
+  const effectivePreferredVoice = speakerOverride ?? senderVoiceId ?? undefined;
+  const expectedSpeaker = pickDefaultSpeaker(
+    safeTarget,
+    effectivePreferredVoice,
+    senderGender
+  );
+  const effectiveStyle =
+    effectiveSourceLanguage === "auto" || isAllowedPipelineLanguage(effectiveSourceLanguage)
+      ? mapStyleToMayuraMode(styleOverride?.trim() || "warm")
+      : "formal";
   const expectedAudioPath =
     normalizedPace === 1.0
       ? `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(expectedSpeaker)}.mp3`
       : `translations/${postId}/${sanitizeKeySegment(safeTarget)}_${sanitizeKeySegment(expectedSpeaker)}_${normalizedPace.toFixed(2)}.mp3`;
 
-  // Cache check: look up by (post_id, language) AND matching speaker audio path
+  // Cache check: look up by (post_id, language, style, speech_pace) AND matching speaker audio path
   const { data: cachedRows } = await admin
     .from("translations")
     .select("*")
     .eq("post_id", postId)
     .eq("language", safeTarget)
+    .eq("style", effectiveStyle)
     .order("speech_pace", { ascending: true })
     .limit(10);
 
   const cachedMatch =
-    (cachedRows ?? []).find(
-      (row) =>
-        Number(row.speech_pace ?? 1.0) === normalizedPace &&
-        row.text &&
-        row.audio_path === expectedAudioPath
-    ) ?? null;
+    (cachedRows ?? []).find((row) => {
+      if (Number(row.speech_pace ?? 1.0) !== normalizedPace) return false;
+      if (!row.text) return false;
+      if (row.audio_path !== expectedAudioPath) return false;
+      if ("speaker" in row && row.speaker && row.speaker !== expectedSpeaker) return false;
+      return true;
+    }) ?? null;
 
   if (cachedMatch && cachedMatch.text) {
     const cachedAudioPath = (cachedMatch.audio_path as string | null) ?? null;
     const cachedAudioUrl = await createSignedMediaUrl(cachedAudioPath);
     if (cachedAudioUrl) {
+      console.info(
+        `[voice-pipeline] cache=hit post=${postId} sender=${post.sender_id} gender=${senderGender ?? "unset"} speaker=${expectedSpeaker} src=${effectiveSourceLanguage} target=${safeTarget} style=${effectiveStyle} pace=${normalizedPace}`
+      );
       await updatePostTranslationState(admin, postId, {
         translation_status: "ready",
         translation_error: null,
@@ -362,12 +422,7 @@ export async function runVoiceTranslationPipeline({
     // If cached row had no audio_path (or storage file missing), fall through to regenerate TTS.
   }
 
-  // Step 5: Translate via POST /translate (mayura:v1 classic-colloquial or sarvam-translate:v1 formal-only)
-  const effectiveStyle =
-    effectiveSourceLanguage === "auto" || isAllowedPipelineLanguage(effectiveSourceLanguage)
-      ? styleOverride?.trim().toLowerCase() || "classic-colloquial"
-      : "formal";
-
+  // Step 5: Translate via POST /translate (mayura:v1 with listener style or sarvam-translate:v1 formal-only)
   let translatedText = "";
   let usedModel = "mayura:v1";
 
@@ -377,6 +432,7 @@ export async function runVoiceTranslationPipeline({
       sourceLanguage: effectiveSourceLanguage,
       targetLanguage: safeTarget,
       speakerGender: senderGender,
+      style: effectiveStyle,
     });
     translatedText = translated.text;
     usedModel = translated.model;
@@ -405,17 +461,21 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Step 6: Synthesize speech with bulbul:v3 using the sender's gender-matched speaker
+  // Step 6: Synthesize speech with bulbul:v4-flash using the sender's gender-matched persona
   let ttsAudioPath: string | null = null;
   let ttsAudioUrl: string | null = null;
   let ttsSpeaker = expectedSpeaker;
+
+  console.info(
+    `[voice-pipeline] synth post=${postId} sender=${post.sender_id} gender=${senderGender ?? "unset"} speaker=${expectedSpeaker} src=${effectiveSourceLanguage} target=${safeTarget} style=${effectiveStyle} model=${usedModel} chars=${translatedText.length}`
+  );
 
   try {
     const speech = await synthesizeSpeech({
       text: translatedText.slice(0, MAX_TTS_TEXT_CHARS),
       languageCode: safeTarget,
       pace: normalizedPace,
-      speaker: speakerOverride ?? undefined,
+      speaker: effectivePreferredVoice,
       gender: senderGender,
       outputCodec: "mp3",
       sampleRate: 24000,
@@ -437,17 +497,16 @@ export async function runVoiceTranslationPipeline({
       console.error(
         `[voice-pipeline] step=storage post=${postId} error=${uploaded.error}`
       );
-      await admin.from("translations").upsert(
-        {
-          post_id: postId,
-          language: safeTarget,
-          style: effectiveStyle,
-          speech_pace: normalizedPace,
-          text: translatedText,
-          audio_path: null,
-        },
-        { onConflict: "post_id,language,style,speech_pace" }
-      );
+      await upsertTranslationRow(admin, {
+        post_id: postId,
+        language: safeTarget,
+        style: effectiveStyle,
+        speech_pace: normalizedPace,
+        speaker: ttsSpeaker,
+        sender_gender: senderGender,
+        text: translatedText,
+        audio_path: null,
+      });
       await updatePostTranslationState(admin, postId, {
         translation_status: "unavailable",
         translation_error: "translation unavailable",
@@ -475,17 +534,16 @@ export async function runVoiceTranslationPipeline({
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[voice-pipeline] step=tts post=${postId} error=${msg}`);
-    await admin.from("translations").upsert(
-      {
-        post_id: postId,
-        language: safeTarget,
-        style: effectiveStyle,
-        speech_pace: normalizedPace,
-        text: translatedText,
-        audio_path: null,
-      },
-      { onConflict: "post_id,language,style,speech_pace" }
-    );
+    await upsertTranslationRow(admin, {
+      post_id: postId,
+      language: safeTarget,
+      style: effectiveStyle,
+      speech_pace: normalizedPace,
+      speaker: ttsSpeaker,
+      sender_gender: senderGender,
+      text: translatedText,
+      audio_path: null,
+    });
     await updatePostTranslationState(admin, postId, {
       translation_status: "unavailable",
       translation_error: "translation unavailable",
@@ -508,18 +566,17 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Persist translated text & audio in cache table
-  await admin.from("translations").upsert(
-    {
-      post_id: postId,
-      language: safeTarget,
-      style: effectiveStyle,
-      speech_pace: normalizedPace,
-      text: translatedText,
-      audio_path: ttsAudioPath,
-    },
-    { onConflict: "post_id,language,style,speech_pace" }
-  );
+  // Persist translated text, speaker metadata & audio in cache table
+  await upsertTranslationRow(admin, {
+    post_id: postId,
+    language: safeTarget,
+    style: effectiveStyle,
+    speech_pace: normalizedPace,
+    speaker: ttsSpeaker,
+    sender_gender: senderGender,
+    text: translatedText,
+    audio_path: ttsAudioPath,
+  });
 
   // Step 7: Mark ready!
   await updatePostTranslationState(admin, postId, {
