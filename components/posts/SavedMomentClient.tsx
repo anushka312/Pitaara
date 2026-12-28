@@ -2,15 +2,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon, PhoneIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { sanitizeTelHref } from "@/lib/format";
+import { getUiLanguageMeta } from "@/lib/i18n";
+
+export interface SavedMomentTranslation {
+  text: string;
+  audio_url: string | null;
+  language?: string;
+  speech_pace?: number;
+  cached?: boolean;
+  translation_unavailable?: boolean;
+}
 
 export interface SavedMomentData {
   id: string;
@@ -18,6 +29,7 @@ export interface SavedMomentData {
   kind: "voice" | "text";
   delivery: "now" | "recap";
   original_text: string | null;
+  original_language?: string | null;
   audio_url: string | null;
   photo_url: string | null;
   created_at: string;
@@ -33,26 +45,113 @@ export interface SavedMomentData {
     name: string | null;
     type: string;
   } | null;
+  translation?: SavedMomentTranslation | null;
 }
 
 /**
- * Dedicated saved-moment view so saved items (from either Chat or Pitaara)
- * open on their own page instead of jumping into a chat thread.
+ * Dedicated saved-moment view with full translation + TTS playback
+ * ([My language] | Original | Slower) so saved items from Chat or Pitaara
+ * translate and speak in the viewer's preferred language.
  */
 export function SavedMomentClient({ moment }: { moment: SavedMomentData }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { openProfile } = useProfileSheet();
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [normalTr, setNormalTr] = useState<SavedMomentTranslation | null>(
+    moment.translation ?? null
+  );
+  const [slowerTr, setSlowerTr] = useState<SavedMomentTranslation | null>(null);
+  const [mode, setMode] = useState<"translated" | "original" | "slower">(
+    moment.translation?.text ? "translated" : "original"
+  );
+  const autoAttemptedRef = useRef(false);
 
   const senderName = moment.sender?.name ?? "Member";
   const firstName = senderName.split(/\s+/)[0] || senderName;
   const telHref = sanitizeTelHref(moment.sender?.phone);
+  const activeLangMeta = getUiLanguageMeta(lang);
   const sourceLabel =
     moment.delivery === "recap"
       ? `${moment.circle?.name || t.pitaaraTitle} · ${t.pitaaraTitle}`
       : moment.circle?.name || t.chats;
+
+  const ensureTranslated = useCallback(
+    async (speechPace?: number) => {
+      const targetPace = speechPace ?? 1;
+      if (targetPace === 0.75 && slowerTr?.text) {
+        setMode("slower");
+        return;
+      }
+      if (targetPace === 1 && normalTr?.text && (moment.kind === "text" || normalTr.audio_url)) {
+        setMode("translated");
+        return;
+      }
+
+      setTranslating(true);
+      setError(null);
+      try {
+        const qs = speechPace ? `?speech_pace=${encodeURIComponent(String(speechPace))}` : "";
+        const res = await fetch(`/api/posts/${moment.id}/translation${qs}`);
+        const data = (await res.json()) as {
+          translation?: SavedMomentTranslation;
+          translation_unavailable?: boolean;
+          warning?: string | null;
+          error?: string;
+        };
+        if (!res.ok || !data.translation) {
+          setError(data.error ?? t.errorGeneric);
+          return;
+        }
+        if (data.translation_unavailable || data.warning) {
+          setError(data.warning || "translation unavailable");
+        }
+        const entry: SavedMomentTranslation = {
+          ...data.translation,
+          translation_unavailable: Boolean(
+            data.translation_unavailable ?? data.translation.translation_unavailable
+          ),
+        };
+        if (targetPace === 0.75) {
+          setSlowerTr(entry);
+          setMode("slower");
+        } else {
+          setNormalTr(entry);
+          setMode("translated");
+        }
+      } catch {
+        setError(t.errorGeneric);
+      } finally {
+        setTranslating(false);
+      }
+    },
+    [moment.id, moment.kind, normalTr, slowerTr, t.errorGeneric]
+  );
+
+  // Auto-translate and generate TTS when opening a saved moment that isn't cached yet
+  useEffect(() => {
+    if (autoAttemptedRef.current) return;
+    if (!moment.original_text && !moment.audio_url) return;
+    if (normalTr?.text && (moment.kind === "text" || normalTr.audio_url)) return;
+    if (
+      moment.original_language &&
+      moment.original_language !== "unknown" &&
+      moment.original_language.toLowerCase() === lang.toLowerCase()
+    ) {
+      return;
+    }
+    autoAttemptedRef.current = true;
+    queueMicrotask(() => {
+      void ensureTranslated();
+    });
+  }, [ensureTranslated, lang, moment.audio_url, moment.kind, moment.original_language, moment.original_text, normalTr]);
+
+  const activeTranslation = mode === "slower" ? slowerTr ?? normalTr : mode === "translated" ? normalTr : null;
+  const displayText = activeTranslation?.text || moment.original_text;
+  const displayAudio = activeTranslation?.audio_url || moment.audio_url;
+  const isSlowerNative = Boolean(mode === "slower" && slowerTr?.audio_url);
 
   async function handleRemove() {
     setRemoving(true);
@@ -100,7 +199,7 @@ export function SavedMomentClient({ moment }: { moment: SavedMomentData }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={moment.photo_url}
-              alt={moment.original_text || `${senderName}'s saved photo`}
+              alt={displayText || `${senderName}'s saved photo`}
               className="max-h-[340px] w-full object-cover"
             />
           </div>
@@ -135,23 +234,51 @@ export function SavedMomentClient({ moment }: { moment: SavedMomentData }) {
           ) : null}
         </div>
 
-        {moment.audio_url ? (
+        {displayAudio ? (
           <div className="pitaara-card p-4">
             <AudioPlayer
-              src={moment.audio_url}
+              src={displayAudio}
               variant="waveform"
               tone="primary"
+              playbackRate={mode === "slower" && !isSlowerNative ? 0.75 : 1}
               label={senderName}
             />
           </div>
         ) : null}
 
-        {moment.original_text ? (
+        {displayText ? (
           <div className="pitaara-card p-5">
             <p className="m-0 whitespace-pre-wrap text-[17px] leading-[1.7] text-[#1F1A1D]">
-              {moment.original_text}
+              {displayText}
             </p>
           </div>
+        ) : null}
+
+        {moment.original_text || moment.audio_url ? (
+          <SegmentedToggle
+            ariaLabel="Playback mode"
+            value={mode}
+            onChange={(next) => {
+              if (next === "original") {
+                setMode("original");
+              } else if (next === "slower") {
+                void ensureTranslated(0.75);
+              } else {
+                void ensureTranslated();
+              }
+            }}
+            options={[
+              {
+                value: "translated",
+                label: translating && mode === "translated" ? "…" : activeLangMeta.nativeName,
+              },
+              { value: "original", label: t.original },
+              {
+                value: "slower",
+                label: translating && mode === "slower" ? "…" : t.slower,
+              },
+            ]}
+          />
         ) : null}
       </main>
 
