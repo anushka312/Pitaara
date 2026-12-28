@@ -6,9 +6,11 @@ import { CloseIcon, ImageIcon, MicIcon, UploadIcon } from "@/components/Icons";
 import { useI18n } from "@/components/I18nProvider";
 import { formatTimer } from "@/lib/format";
 import {
+  type AudioInputDevice,
   blobToDataUrl,
   extensionForMimeType,
   getRecorderErrorInfo,
+  listAudioInputDevices,
   pickSupportedAudioFormat,
   savePendingDraft,
 } from "@/lib/recorder";
@@ -47,6 +49,8 @@ export function RecordModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [photoFilename, setPhotoFilename] = useState<string | null>(null);
+  const [devices, setDevices] = useState<AudioInputDevice[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -123,6 +127,33 @@ export function RecordModal({
       cleanupMedia();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || typeof navigator === "undefined" || !navigator.mediaDevices) {
+      return;
+    }
+    let active = true;
+
+    const refreshDevices = async () => {
+      const list = await listAudioInputDevices();
+      if (!active) return;
+      setDevices(list);
+      setSelectedDeviceId((prev) =>
+        prev && list.some((d) => d.deviceId === prev) ? prev : ""
+      );
+    };
+
+    void refreshDevices();
+
+    const handleDeviceChange = () => {
+      void refreshDevices();
+    };
+    navigator.mediaDevices.addEventListener?.("devicechange", handleDeviceChange);
+    return () => {
+      active = false;
+      navigator.mediaDevices.removeEventListener?.("devicechange", handleDeviceChange);
+    };
   }, [open]);
 
   function startWaveformMonitor(stream: MediaStream) {
@@ -259,7 +290,11 @@ export function RecordModal({
     setErrorKind(null);
     cancelledRef.current = false;
 
-    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    if (
+      typeof window === "undefined" ||
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
       const info = getRecorderErrorInfo(null);
       setErrorKind(info.kind);
       setErrorMsg(info.message);
@@ -268,8 +303,72 @@ export function RecordModal({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        ...(selectedDeviceId ? { deviceId: { exact: selectedDeviceId } } : {}),
+      };
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      } catch (constraintErr) {
+        const name =
+          constraintErr && typeof constraintErr === "object" && "name" in constraintErr
+            ? String((constraintErr as { name?: unknown }).name)
+            : "";
+        const shouldRetryDefault =
+          name === "OverconstrainedError" ||
+          name === "TypeError" ||
+          (Boolean(selectedDeviceId) && name === "NotFoundError");
+        if (!shouldRetryDefault) throw constraintErr;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (selectedDeviceId) {
+          setSelectedDeviceId("");
+        }
+      }
+
+      if (cancelledRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       streamRef.current = stream;
+
+      const audioTrack = stream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.onended = () => {
+          if (cancelledRef.current) return;
+          if (recorderRef.current && recorderRef.current.state === "recording") {
+            cancelledRef.current = true;
+            try {
+              recorderRef.current.stop();
+            } catch {
+              // ignore
+            }
+          }
+          cleanupMedia();
+          setErrorKind("busy");
+          setErrorMsg(
+            "Your microphone was disconnected. Reconnect it or pick another microphone."
+          );
+          setStatus("error");
+        };
+      }
+
+      // Re-enumerate after permission grant so browsers populate real microphone labels.
+      void listAudioInputDevices().then((list) => {
+        setDevices(list);
+        const activeDeviceId = audioTrack?.getSettings?.().deviceId;
+        if (
+          !selectedDeviceId &&
+          activeDeviceId &&
+          list.some((d) => d.deviceId === activeDeviceId)
+        ) {
+          setSelectedDeviceId(activeDeviceId);
+        }
+      });
 
       const chosen = pickSupportedAudioFormat();
       const options: MediaRecorderOptions = chosen.mimeType
@@ -294,7 +393,15 @@ export function RecordModal({
         const blob = new Blob(chunksRef.current, { type: mimeType });
         cleanupMedia();
 
-        if (cancelledRef.current || blob.size === 0) return;
+        if (cancelledRef.current) return;
+        if (blob.size === 0) {
+          setErrorKind("missing");
+          setErrorMsg(
+            "No audio was captured. Try another microphone or upload an audio file."
+          );
+          setStatus("error");
+          return;
+        }
         void processAudioBlob(blob, `moment.${ext}`, Math.max(1, elapsed));
       };
 
@@ -407,11 +514,7 @@ export function RecordModal({
             <CloseIcon className="h-5 w-5" />
           </button>
           <span className="text-[15px] text-[#E3C4D4]">
-            {status === "recording"
-              ? "Recording"
-              : status === "transcribing"
-              ? "Writing it simply…"
-              : "Recording"}
+            {status === "transcribing" ? t.transcribing : "Recording"}
           </span>
           <span className="w-[44px]" aria-hidden="true" />
         </header>
@@ -420,7 +523,7 @@ export function RecordModal({
           <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 pb-12 text-center">
             <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#6B3A50] border-t-[#FFC22E]" />
             <h1 className="m-0 text-[24px] font-extrabold text-white">
-              Writing it simply…
+              {t.transcribing}
             </h1>
           </main>
         ) : (
@@ -482,6 +585,34 @@ export function RecordModal({
                 </button>
               </div>
             ) : null}
+
+            {status !== "recording" &&
+            (() => {
+              const selectable = devices.filter((d) => d.deviceId.length > 0);
+              return selectable.length > 1 || (status === "error" && selectable.length > 0) ? (
+                <div className="flex flex-col gap-1.5 px-1">
+                  <label
+                    htmlFor="record-mic-select"
+                    className="text-center text-[12px] font-medium text-[#E3C4D4]"
+                  >
+                    Microphone
+                  </label>
+                  <select
+                    id="record-mic-select"
+                    value={selectedDeviceId}
+                    onChange={(e) => setSelectedDeviceId(e.target.value)}
+                    className="h-[44px] w-full rounded-[14px] border border-[#6B3A50] bg-[#3D2732] px-3 text-[13px] font-medium text-[#E3C4D4] focus:border-[#FFC22E] focus:outline-none"
+                  >
+                    <option value="">System default microphone</option>
+                    {selectable.map((device) => (
+                      <option key={device.deviceId} value={device.deviceId}>
+                        {device.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null;
+            })()}
 
             {errorMsg ? (
               <div className="space-y-2 rounded-[18px] border border-[#6B3A50] bg-[#3D2732] p-4 text-left text-[13px] text-[#E3C4D4]">

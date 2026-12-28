@@ -266,14 +266,17 @@ export async function PATCH(request: Request) {
     const ext = getSafeImageExtension(photoFile);
     const storagePath = `profiles/${auth.user.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await photoFile.arrayBuffer());
+    const contentType =
+      photoFile.type && photoFile.type.startsWith("image/")
+        ? photoFile.type
+        : `image/${ext === "jpg" ? "jpeg" : ext}`;
     const uploaded = await uploadPrivateFile({
       path: storagePath,
       buffer,
-      contentType: photoFile.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+      contentType,
     });
     if (uploaded.error) {
-      photoWarning =
-        "Profile saved, but photo upload failed. Create the private 'pitaara-media' bucket in Supabase Storage.";
+      photoWarning = `Profile saved, but photo upload failed: ${uploaded.error}. Make sure the private 'pitaara-media' bucket exists and SUPABASE_SERVICE_ROLE_KEY is set.`;
     } else {
       updates.photo_path = uploaded.path;
     }

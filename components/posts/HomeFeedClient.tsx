@@ -76,9 +76,11 @@ interface RecapGroup {
 export function HomeFeedClient({
   userName,
   myUserId,
+  userPhotoUrl,
 }: {
   userName: string;
   myUserId: string;
+  userPhotoUrl?: string | null;
 }) {
   const { t, lang } = useI18n();
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -208,7 +210,7 @@ export function HomeFeedClient({
           </h1>
         </div>
         <Link href="/settings" aria-label={t.navSettings} className="shrink-0">
-          <AvatarCircle name={userName} size="md" />
+          <AvatarCircle name={userName} photoUrl={userPhotoUrl} size="md" />
         </Link>
       </header>
 

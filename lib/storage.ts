@@ -17,20 +17,26 @@ export async function uploadPrivateFile({
   buffer: Buffer;
   contentType: string;
 }): Promise<{ path: string | null; error: string | null }> {
-  const admin = createAdminClient();
-  const { error } = await admin.storage
-    .from(MEDIA_BUCKET)
-    .upload(path, buffer, {
-      contentType,
-      upsert: true,
-    });
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.storage
+      .from(MEDIA_BUCKET)
+      .upload(path, buffer, {
+        contentType,
+        upsert: true,
+      });
 
-  if (error) {
-    console.error("Private storage upload error:", error.message);
-    return { path: null, error: error.message };
+    if (error) {
+      console.error("Private storage upload error:", error.message);
+      return { path: null, error: error.message };
+    }
+
+    return { path, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Storage upload failed";
+    console.error("Private storage upload error:", message);
+    return { path: null, error: message };
   }
-
-  return { path, error: null };
 }
 
 export async function createSignedMediaUrl(
@@ -38,15 +44,21 @@ export async function createSignedMediaUrl(
   expiresInSeconds = SIGNED_URL_TTL_SECONDS
 ): Promise<string | null> {
   if (!path) return null;
-  const admin = createAdminClient();
-  const { data, error } = await admin.storage
-    .from(MEDIA_BUCKET)
-    .createSignedUrl(path, expiresInSeconds);
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage
+      .from(MEDIA_BUCKET)
+      .createSignedUrl(path, expiresInSeconds);
 
-  if (error || !data?.signedUrl) {
+    if (error || !data?.signedUrl) {
+      return null;
+    }
+    return data.signedUrl;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not sign media URL";
+    console.error("Private storage sign URL error:", message);
     return null;
   }
-  return data.signedUrl;
 }
 
 export async function createSignedMediaUrls(
