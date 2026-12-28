@@ -11,6 +11,7 @@ import { MomentPlayer } from "@/components/MomentPlayer";
 import { Parchi, type ParchiKind } from "@/components/Parchi";
 import { AvatarCircle, PitaaraLogoMark } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { RecordModal } from "@/components/record/RecordModal";
 import {
   deriveShortTeaserTitle,
@@ -75,6 +76,7 @@ export function RecapClient({
   initialCircleId?: string | null;
 }) {
   const { t } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [selectedCircleId, setSelectedCircleId] = useState(initialCircleId ?? "");
   const [circles, setCircles] = useState<CircleSummary[]>([]);
   const [groups, setGroups] = useState<RecapGroup[]>([]);
@@ -212,15 +214,20 @@ export function RecapClient({
     }
   }
 
-  async function handleEnsureTranslated(post: RecapPost) {
-    if (translations[post.id]) {
+  async function handleEnsureTranslated(post: RecapPost, speechPace?: number) {
+    const cacheKey = speechPace
+      ? `${post.id}:pace:${speechPace}`
+      : `${post.id}:pace:normal`;
+    if (translations[cacheKey]) {
+      setTranslations((prev) => ({ ...prev, [post.id]: prev[cacheKey] }));
       setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
       return;
     }
     setTranslatingId(post.id);
     setError(null);
     try {
-      const res = await fetch(`/api/posts/${post.id}/translation`);
+      const qs = speechPace ? `?speech_pace=${encodeURIComponent(String(speechPace))}` : "";
+      const res = await fetch(`/api/posts/${post.id}/translation${qs}`);
       const data = (await res.json()) as {
         translation?: TranslationData;
         cached?: boolean;
@@ -230,9 +237,11 @@ export function RecapClient({
         setError(data.error ?? t.errorGeneric);
         return;
       }
+      const entry = { ...data.translation, cached: Boolean(data.cached) };
       setTranslations((prev) => ({
         ...prev,
-        [post.id]: { ...data.translation!, cached: Boolean(data.cached) },
+        [cacheKey]: entry,
+        [post.id]: entry,
       }));
       setShowOriginalByPost((prev) => ({ ...prev, [post.id]: false }));
     } catch {
@@ -442,9 +451,13 @@ export function RecapClient({
           <div className="pitaara-card overflow-hidden">
             <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
               <div className="min-w-0 flex-1 leading-[1.45]">
-                <div className="truncate font-semibold text-[#1F1A1D]">
+                <button
+                  type="button"
+                  onClick={() => openProfile(group.sender.username)}
+                  className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
+                >
                   {group.sender.name}
-                </div>
+                </button>
                 <div className="truncate text-[13px] text-[#554D52]">
                   {firstPost?.original_text || "Voice moment"}
                 </div>
@@ -499,6 +512,7 @@ export function RecapClient({
       <>
         <MomentPlayer
           senderName={group.sender.name}
+          senderUsername={group.sender.username}
           senderPhone={group.sender.phone}
           senderPhotoUrl={group.sender.photo_url}
           groupTitle={groupTitle}
@@ -516,6 +530,12 @@ export function RecapClient({
           error={error}
           onClose={() => setStage("inside")}
           onShowTranslated={() => void handleEnsureTranslated(post)}
+          onShowSlower={() => void handleEnsureTranslated(post, 0.75)}
+          isSlowerNative={Boolean(
+            !showOriginal &&
+              translations[`${post.id}:pace:0.75`] &&
+              translated?.audio_url === translations[`${post.id}:pace:0.75`]?.audio_url
+          )}
           onShowOriginal={() =>
             setShowOriginalByPost((prev) => ({ ...prev, [post.id]: true }))
           }
@@ -574,18 +594,25 @@ export function RecapClient({
                       idx > 0 ? "border-t border-[#F1E6D6]" : ""
                     }`}
                   >
-                    <AvatarCircle
-                      name={group.sender.name}
-                      photoUrl={group.sender.photo_url}
-                    />
-                    <div className="min-w-0 flex-1 leading-[1.45]">
-                      <div className="truncate font-semibold text-[#1F1A1D]">
-                        {group.sender.name}
+                    <button
+                      type="button"
+                      onClick={() => openProfile(group.sender.username)}
+                      aria-label={`Open ${group.sender.name}’s profile`}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left"
+                    >
+                      <AvatarCircle
+                        name={group.sender.name}
+                        photoUrl={group.sender.photo_url}
+                      />
+                      <div className="min-w-0 flex-1 leading-[1.45]">
+                        <div className="truncate font-semibold text-[#1F1A1D]">
+                          {group.sender.name}
+                        </div>
+                        <div className="truncate text-[13px] text-[#554D52]">
+                          {snippet}
+                        </div>
                       </div>
-                      <div className="truncate text-[13px] text-[#554D52]">
-                        {snippet}
-                      </div>
-                    </div>
+                    </button>
                     {telHref ? (
                       <a
                         href={telHref}

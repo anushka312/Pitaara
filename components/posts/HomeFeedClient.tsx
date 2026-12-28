@@ -10,6 +10,7 @@ import { AvatarCircle } from "@/components/PitaaraArt";
 import { RecordModal } from "@/components/record/RecordModal";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import {
   deriveShortTeaserTitle,
   formatRecapShort,
@@ -19,6 +20,7 @@ import {
 
 interface CircleMember {
   user_id: string;
+  username?: string;
   name: string;
   language?: string;
   phone?: string | null;
@@ -83,6 +85,7 @@ export function HomeFeedClient({
   userPhotoUrl?: string | null;
 }) {
   const { t, lang } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [circles, setCircles] = useState<CircleItem[]>([]);
   const [recapCircles, setRecapCircles] = useState<RecapCircleSummary[]>([]);
@@ -184,6 +187,7 @@ export function HomeFeedClient({
         const other = c.members.find((m) => m.user_id !== myUserId) ?? c.members[0];
         return {
           circleId: c.id,
+          username: other?.username ?? "",
           name: other?.name ?? "Friend",
           photoUrl: other?.photo_url ?? null,
           phone: other?.phone ?? null,
@@ -308,24 +312,33 @@ export function HomeFeedClient({
                   idx > 0 ? "border-t border-[#F1E6D6]" : ""
                 }`}
               >
-                <Link
-                  href={`/chat/${post.circle_id}`}
-                  className="flex min-w-0 flex-1 items-center gap-3"
+                <button
+                  type="button"
+                  onClick={() => post.sender?.username && openProfile(post.sender.username)}
+                  aria-label={`Open ${displayName}’s profile`}
+                  className="flex-none cursor-pointer border-0 bg-transparent p-0"
                 >
                   <AvatarCircle
                     name={displayName}
                     photoUrl={post.sender?.photo_url}
                     size="md"
                   />
-                  <div className="min-w-0 flex-1 leading-[1.45]">
-                    <div className="truncate font-semibold text-[#1F1A1D]">
-                      {displayName}
-                    </div>
-                    <div className="truncate text-[13px] text-[#554D52]">
-                      {post.original_text || "Voice moment"}
-                    </div>
-                  </div>
-                </Link>
+                </button>
+                <div className="min-w-0 flex-1 leading-[1.45]">
+                  <button
+                    type="button"
+                    onClick={() => post.sender?.username && openProfile(post.sender.username)}
+                    className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
+                  >
+                    {displayName}
+                  </button>
+                  <Link
+                    href={`/chat/${post.circle_id}`}
+                    className="block truncate text-[13px] text-[#554D52]"
+                  >
+                    {post.original_text || "Voice moment"}
+                  </Link>
+                </div>
                 {post.audio_url ? (
                   <AudioPlayer
                     src={post.audio_url}
@@ -377,24 +390,33 @@ export function HomeFeedClient({
                   idx > 0 ? "border-t border-[#F1E6D6]" : ""
                 }`}
               >
-                <Link
-                  href={`/chat/${friend.circleId}`}
-                  className="flex min-w-0 flex-1 items-center gap-3"
+                <button
+                  type="button"
+                  onClick={() => friend.username && openProfile(friend.username)}
+                  aria-label={`Open ${friend.name}’s profile`}
+                  className="flex-none cursor-pointer border-0 bg-transparent p-0"
                 >
                   <AvatarCircle
                     name={friend.name}
                     photoUrl={friend.photoUrl}
                     size="md"
                   />
-                  <div className="min-w-0 flex-1 leading-[1.45]">
-                    <div className="truncate font-semibold text-[#1F1A1D]">
-                      {friend.name}
-                    </div>
-                    <div className="truncate text-[13px] text-[#554D52]">
-                      {friend.langLabel}
-                    </div>
-                  </div>
-                </Link>
+                </button>
+                <div className="min-w-0 flex-1 leading-[1.45]">
+                  <button
+                    type="button"
+                    onClick={() => friend.username && openProfile(friend.username)}
+                    className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
+                  >
+                    {friend.name}
+                  </button>
+                  <Link
+                    href={`/chat/${friend.circleId}`}
+                    className="block truncate text-[13px] text-[#554D52]"
+                  >
+                    {friend.langLabel}
+                  </Link>
+                </div>
                 {telHref ? (
                   <a
                     href={telHref}

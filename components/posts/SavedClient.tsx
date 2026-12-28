@@ -8,6 +8,7 @@ import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { deriveShortTeaserTitle } from "@/lib/format";
 
 interface SavedPost {
@@ -21,14 +22,15 @@ interface SavedPost {
 }
 
 /**
- * Exact Saved moments screen from pitaara-ui_(1).html:
- * - Header: 44px Back circle + Saved moments
- * - Segmented toggle: All | Photos | Voice (#FBE3D6 / #351503)
- * - 2-col photo grid (h 160px, radius 18px, #E7DFD6)
- * - Divided white card with 44px avatars and #FFEBD9 play circles
+ * Saved moments screen with optional ?from=<userId> filter linked from the Profile sheet.
  */
-export function SavedClient() {
+export function SavedClient({
+  senderFilterId = null,
+}: {
+  senderFilterId?: string | null;
+}) {
   const { t } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [saves, setSaves] = useState<SavedPost[]>([]);
   const [filter, setFilter] = useState<"all" | "photos" | "voice">("all");
   const [loading, setLoading] = useState(true);
@@ -63,12 +65,24 @@ export function SavedClient() {
     }
   }
 
-  const photoSaves = useMemo(() => saves.filter((s) => Boolean(s.photo_url)), [saves]);
+  const personFilteredSaves = useMemo(() => {
+    if (!senderFilterId) return saves;
+    return saves.filter((s) => s.sender?.id === senderFilterId);
+  }, [saves, senderFilterId]);
+
+  const filteredSenderName = senderFilterId
+    ? personFilteredSaves[0]?.sender?.name ?? null
+    : null;
+
+  const photoSaves = useMemo(
+    () => personFilteredSaves.filter((s) => Boolean(s.photo_url)),
+    [personFilteredSaves]
+  );
   const listSaves = useMemo(() => {
     if (filter === "photos") return photoSaves;
-    if (filter === "voice") return saves.filter((s) => Boolean(s.audio_url));
-    return saves;
-  }, [filter, photoSaves, saves]);
+    if (filter === "voice") return personFilteredSaves.filter((s) => Boolean(s.audio_url));
+    return personFilteredSaves;
+  }, [filter, personFilteredSaves, photoSaves]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -86,6 +100,17 @@ export function SavedClient() {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-[14px] pt-1 pb-6">
+        {senderFilterId ? (
+          <div className="flex items-center justify-between rounded-[14px] border border-[#F1E6D6] bg-white px-3.5 py-2.5 text-[13px]">
+            <span className="font-medium text-[#554D52]">
+              {filteredSenderName ? `Saved from ${filteredSenderName}` : "Filtered by person"}
+            </span>
+            <Link href="/saved" className="font-bold text-[#B8430A]">
+              Show all
+            </Link>
+          </div>
+        ) : null}
+
         <SegmentedToggle
           ariaLabel="Filter saved moments"
           value={filter}
@@ -141,18 +166,23 @@ export function SavedClient() {
                       idx > 0 ? "border-t border-[#F1E6D6]" : ""
                     }`}
                   >
-                    <Link
-                      href={`/chat/${post.circle_id}`}
-                      className="flex min-w-0 flex-1 items-center gap-3"
+                    <button
+                      type="button"
+                      onClick={() => post.sender?.username && openProfile(post.sender.username)}
+                      aria-label={`Open ${name}’s profile`}
+                      className="flex-none cursor-pointer border-0 bg-transparent p-0"
                     >
                       <AvatarCircle name={name} />
-                      <div className="min-w-0 flex-1 leading-[1.45]">
-                        <div className="truncate font-semibold text-[#1F1A1D]">
-                          {name}
-                        </div>
-                        <div className="truncate text-[13px] text-[#554D52]">
-                          {post.circle?.name ? `${subtitle} · ${post.circle.name}` : subtitle}
-                        </div>
+                    </button>
+                    <Link
+                      href={`/chat/${post.circle_id}`}
+                      className="min-w-0 flex-1 leading-[1.45]"
+                    >
+                      <div className="truncate font-semibold text-[#1F1A1D]">
+                        {name}
+                      </div>
+                      <div className="truncate text-[13px] text-[#554D52]">
+                        {post.circle?.name ? `${subtitle} · ${post.circle.name}` : subtitle}
                       </div>
                     </Link>
 
@@ -163,15 +193,16 @@ export function SavedClient() {
                         tone="soft"
                         label={name}
                       />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void removeSave(post.id)}
-                        className="cursor-pointer border-0 bg-transparent px-2 text-[12px] font-bold text-[#B8430A]"
-                      >
-                        Remove
-                      </button>
-                    )}
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => void removeSave(post.id)}
+                      aria-label="Remove from saved"
+                      className="cursor-pointer border-0 bg-transparent px-1 text-[18px] text-[#9A9195]"
+                    >
+                      ×
+                    </button>
                   </div>
                 );
               })}

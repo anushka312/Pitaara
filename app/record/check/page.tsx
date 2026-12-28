@@ -7,10 +7,10 @@ export const metadata: Metadata = {
 };
 
 export default async function CheckMomentPage() {
-  await requirePageProfile();
+  const { profile } = await requirePageProfile();
   return (
     <main className="pb-4">
-      <CheckMomentClient />
+      <CheckMomentClient myUserId={profile.id} />
     </main>
   );
 }

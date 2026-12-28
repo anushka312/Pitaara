@@ -6,19 +6,59 @@ export const metadata: Metadata = {
   title: "App states",
 };
 
-const STATE_ROWS = [
+const STATE_ROWS: Array<{
+  title: string;
+  subtitle: string;
+  action: string;
+  href?: string;
+}> = [
   { title: "Writing it simply…", subtitle: "Loading", action: "" },
-  { title: "Microphone is blocked", subtitle: "Allow it in settings", action: "Help" },
-  { title: "Couldn’t hear you", subtitle: "Try a quieter spot", action: "Retry" },
-  { title: "Check the meaning", subtitle: "Read before sending", action: "Check" },
-  { title: "No internet", subtitle: "Your draft is kept", action: "Retry" },
-  { title: "The box is empty", subtitle: "Be the first", action: "Record" },
-  { title: "Link doesn’t work", subtitle: "Ask for a new invite", action: "Home" },
-  { title: "Moment sent", subtitle: "They can hear it now", action: "Done" },
+  {
+    title: "Microphone is blocked",
+    subtitle: "Allow it in settings",
+    action: "Help",
+    href: "/record",
+  },
+  {
+    title: "Couldn’t hear you",
+    subtitle: "Try a quieter spot",
+    action: "Retry",
+    href: "/record",
+  },
+  {
+    title: "Check the meaning",
+    subtitle: "Read before sending",
+    action: "Check",
+    href: "/record/check",
+  },
+  {
+    title: "No internet",
+    subtitle: "Your draft is kept",
+    action: "Retry",
+    href: "/home",
+  },
+  {
+    title: "The box is empty",
+    subtitle: "Be the first",
+    action: "Record",
+    href: "/record",
+  },
+  {
+    title: "Link doesn’t work",
+    subtitle: "Ask for a new invite",
+    action: "Home",
+    href: "/home",
+  },
+  {
+    title: "Moment sent",
+    subtitle: "They can hear it now",
+    action: "Done",
+    href: "/home",
+  },
 ];
 
 /**
- * Exact States screen from pitaara-ui_(1).html.
+ * Interactive App states screen matching pitaara-ui_(3).html.
  */
 export default function StatesPage() {
   return (
@@ -49,10 +89,13 @@ export default function StatesPage() {
                 <div className="font-semibold text-[#1F1A1D]">{row.title}</div>
                 <div className="text-[13px] text-[#554D52]">{row.subtitle}</div>
               </div>
-              {row.action ? (
-                <span className="text-[13px] font-bold text-[#B8430A]">
+              {row.action && row.href ? (
+                <Link
+                  href={row.href}
+                  className="rounded-[10px] bg-[#FFEBD9] px-3 py-1.5 text-[13px] font-bold text-[#B8430A]"
+                >
                   {row.action}
-                </span>
+                </Link>
               ) : null}
             </div>
           ))}

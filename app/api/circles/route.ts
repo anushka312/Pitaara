@@ -32,6 +32,8 @@ interface CircleMemberSummary {
   name: string;
   phone: string | null;
   language: string;
+  style?: string;
+  gender?: string | null;
   photo_path: string | null;
   photo_url: string | null;
   role: string;
@@ -84,7 +86,7 @@ async function hydrateCirclesForUser(userId: string, origin?: string) {
 
   const { data: memberProfiles, error: profilesError } = await admin
     .from("users")
-    .select("id, username, name, phone, language, photo_path")
+    .select("id, username, name, phone, language, style, gender, photo_path")
     .in("id", memberUserIds);
 
   if (profilesError) {
@@ -111,6 +113,8 @@ async function hydrateCirclesForUser(userId: string, origin?: string) {
       name: profile.name as string,
       phone: (profile.phone as string | null) ?? null,
       language: (profile.language as string) || "en-IN",
+      style: (profile.style as string) || "simple",
+      gender: (profile.gender as string | null) ?? null,
       photo_path: photoPath,
       photo_url: photoPath ? signedPhotos.get(photoPath) ?? null : null,
       role: row.role as string,
