@@ -262,7 +262,7 @@ export function SendToClient({
           <div className="pitaara-card space-y-3 p-5 text-center">
             <p className="text-[14px] text-[#554D52]">{t.noFriendsYet}</p>
             <Link href="/people" className="block">
-              <BigButton>People</BigButton>
+              <BigButton>{t.peopleTitle}</BigButton>
             </Link>
           </div>
         ) : filteredFriends.length === 0 && filteredGroups.length === 0 ? (
@@ -271,7 +271,7 @@ export function SendToClient({
           <div className="flex flex-col gap-[12px]">
             {filteredFriends.length > 0 ? (
               <>
-                <SectionHeader title="People" />
+                <SectionHeader title={t.peopleTitle} />
                 <div className="pitaara-card overflow-hidden">
                   {filteredFriends.map((friend, idx) => {
                     const checked = selectedIds.includes(friend.id);
@@ -307,7 +307,7 @@ export function SendToClient({
 
             {filteredGroups.length > 0 ? (
               <>
-                <SectionHeader title="Groups" />
+                <SectionHeader title={t.groups} />
                 <div className="pitaara-card overflow-hidden">
                   {filteredGroups.map((group, idx) => {
                     const checked = selectedIds.includes(group.id);

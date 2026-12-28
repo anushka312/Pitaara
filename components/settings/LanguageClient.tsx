@@ -10,6 +10,7 @@ import { Message } from "@/components/Message";
 import { avatarColorClass } from "@/lib/format";
 import {
   UI_LANGUAGES,
+  buildI18nCopy,
   getUiLanguageMeta,
   isBuiltInUiLang,
   normalizeUiLang,
@@ -18,7 +19,7 @@ import {
 
 /**
  * Full 11-language selector page linked from Settings (/settings/language).
- * Translates the entire app UI using Sarvam AI (sarvam-105b with mayura:v1 fallback)
+ * Translates the entire app UI using Sarvam AI (chunked sarvam-105b with mayura:v1 fallback)
  * and persists the user's preferred language via PATCH /api/me.
  */
 export function LanguageClient({
@@ -29,7 +30,7 @@ export function LanguageClient({
   const router = useRouter();
   const { lang, t, translatingLang, loadLanguageWithSarvam } = useI18n();
   const [selected, setSelected] = useState<UiLang>(() =>
-    normalizeUiLang(initialProfileLanguage ?? lang)
+    normalizeUiLang(initialProfileLanguage || lang)
   );
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -47,7 +48,7 @@ export function LanguageClient({
     );
   }, [query]);
 
-  async function handleSaveLanguage() {
+  async function saveAndTranslate(forceRefresh = false) {
     setError(null);
     setSuccess(null);
     setSaving(true);
@@ -55,7 +56,10 @@ export function LanguageClient({
     const meta = getUiLanguageMeta(selected);
 
     try {
-      // 1. Persist user's preferred translation/voice language on Supabase profile
+      // 1. Translate app UI labels via Sarvam first so state stays consistent if Sarvam errors
+      const result = await loadLanguageWithSarvam(selected, { forceRefresh });
+
+      // 2. Persist user's preferred translation/voice language on Supabase profile
       const profileRes = await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -68,8 +72,6 @@ export function LanguageClient({
         return;
       }
 
-      // 2. Translate app UI labels via Sarvam (cached instantly for EN/HI & previously fetched packs)
-      const result = await loadLanguageWithSarvam(selected);
       if (!result.ok) {
         setError(
           result.error
@@ -79,12 +81,12 @@ export function LanguageClient({
         return;
       }
 
+      // Build confirmation text from the NEWLY loaded copy instead of the stale `t` closure
+      const freshCopy = buildI18nCopy(result.strings);
       const sourceNote =
         result.model === "builtin"
-          ? t.builtInLabel
-          : result.cached
-          ? `${t.sarvamTranslatedLabel} (${result.model ?? "cached"})`
-          : `${t.sarvamTranslatedLabel} (${result.model ?? "sarvam-105b"})`;
+          ? freshCopy.builtInLabel
+          : `${freshCopy.sarvamTranslatedLabel} (${result.model ?? "sarvam-105b"})`;
 
       setSuccess(`${meta.nativeName} · ${meta.englishName} — ${sourceNote}`);
       router.refresh();
@@ -97,6 +99,7 @@ export function LanguageClient({
 
   const busy = saving || translatingLang;
   const selectedMeta = getUiLanguageMeta(selected);
+  const canForceRefresh = !isBuiltInUiLang(selected) && selected === lang;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -206,10 +209,21 @@ export function LanguageClient({
         <BigButton
           variant="primary"
           disabled={busy}
-          onClick={() => void handleSaveLanguage()}
+          onClick={() => void saveAndTranslate(false)}
         >
           {busy ? t.saving : `${t.saveLanguage} (${selectedMeta.nativeName})`}
         </BigButton>
+
+        {canForceRefresh ? (
+          <BigButton
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void saveAndTranslate(true)}
+            className="text-[#B8430A]"
+          >
+            Refresh translation
+          </BigButton>
+        ) : null}
       </div>
     </div>
   );

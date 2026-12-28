@@ -27,7 +27,7 @@ export function SettingsClient({
   initialPhotoUrl: string | null;
 }) {
   const router = useRouter();
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, translatingLang, loadLanguageWithSarvam } = useI18n();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(initialProfile.name);
@@ -78,9 +78,14 @@ export function SettingsClient({
       }
       setPhotoFile(null);
       if (data.profile?.photo_url) setPhotoPreview(data.profile.photo_url);
-      setLang(language);
+
+      const trResult = await loadLanguageWithSarvam(language);
       setEditing(false);
-      setSuccess(data.warning ?? t.profileSaved);
+      if (!trResult.ok && trResult.error) {
+        setError(trResult.error);
+      } else {
+        setSuccess(data.warning ?? t.profileSaved);
+      }
       router.refresh();
     } catch {
       setError(t.errorGeneric);
@@ -89,7 +94,11 @@ export function SettingsClient({
     }
   }
 
-  const activeLangMeta = getUiLanguageMeta(lang || initialProfile.language);
+  const activeLangMeta = getUiLanguageMeta(
+    lang === "en-IN" && initialProfile.language && initialProfile.language !== "en-IN"
+      ? initialProfile.language
+      : lang
+  );
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -197,8 +206,8 @@ export function SettingsClient({
               </select>
             </label>
 
-            <BigButton type="submit" disabled={saving}>
-              {saving ? t.saving : t.saveChanges}
+            <BigButton type="submit" disabled={saving || translatingLang}>
+              {translatingLang ? t.translating : saving ? t.saving : t.saveChanges}
             </BigButton>
           </form>
         ) : null}
