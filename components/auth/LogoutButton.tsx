@@ -36,7 +36,7 @@ export function LogoutButton() {
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-danger/25 bg-danger-soft/65 px-5 text-[14.5px] font-bold text-[#9F1239] transition hover:bg-danger-soft active:scale-[0.98] disabled:opacity-55"
+        className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17px] border border-danger/25 bg-danger-soft px-5 text-[15px] font-bold text-[#8C1C30] transition-opacity hover:opacity-90 disabled:opacity-55"
       >
         <LogOutIcon className="h-4 w-4" />
         <span>{loading ? "Logging out..." : "Log out"}</span>

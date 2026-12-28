@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { PauseIcon, PlayIcon } from "@/components/Icons";
 import { formatTimer } from "@/lib/format";
 
-const WAVE_BARS = [12, 20, 30, 18, 34, 24, 32, 16, 26, 22, 34, 20, 28, 15, 24, 32, 17, 26, 13, 22, 16];
+const WAVE_BARS = [10, 18, 26, 16, 30, 22, 28, 14, 24, 18, 30, 18, 26, 13, 22, 28, 15, 24, 11, 20, 14];
 
 /**
- * Tactile audio player with crisp rose-berry play trigger, animated interactive
- * waveform bars (click to seek), and tabular time readout.
+ * Calm flat audio player with play/pause, seekable waveform, and optional
+ * progress callback for synced transcript sentence highlighting.
  */
 export function AudioPlayer({
   src,
@@ -16,6 +16,7 @@ export function AudioPlayer({
   playbackRate = 1,
   label,
   fallbackDuration,
+  onProgress,
   className = "",
 }: {
   src: string;
@@ -23,6 +24,7 @@ export function AudioPlayer({
   playbackRate?: number;
   label?: string;
   fallbackDuration?: number;
+  onProgress?: (ratio: number, currentTime: number, duration: number) => void;
   className?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -59,9 +61,11 @@ export function AudioPlayer({
   function seekToRatio(ratio: number) {
     const el = audioRef.current;
     if (!el || !Number.isFinite(duration) || duration <= 0) return;
-    const target = Math.max(0, Math.min(duration, ratio * duration));
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const target = clamped * duration;
     el.currentTime = target;
     setCurrentTime(target);
+    onProgress?.(clamped, target, duration);
   }
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
@@ -77,8 +81,18 @@ export function AudioPlayer({
         onEnded={() => {
           setPlaying(false);
           setCurrentTime(0);
+          onProgress?.(0, 0, duration);
         }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const cur = e.currentTarget.currentTime;
+          const dur =
+            Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0
+              ? e.currentTarget.duration
+              : duration;
+          setCurrentTime(cur);
+          if (dur > 0) setDuration(dur);
+          onProgress?.(dur > 0 ? Math.min(1, cur / dur) : 0, cur, dur);
+        }}
         onLoadedMetadata={(e) => {
           if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
             setDuration(e.currentTarget.duration);
@@ -91,9 +105,7 @@ export function AudioPlayer({
         type="button"
         onClick={togglePlay}
         aria-label={playing ? "Pause audio" : "Play audio"}
-        className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#F2326B] to-[#AD1A53] text-white shadow-[0_8px_18px_-6px_rgba(229,32,90,0.55),inset_0_1px_0_rgba(255,255,255,0.3)] transition-all duration-180 hover:scale-105 active:scale-92 ${
-          playing ? "ring-4 ring-hot-pink/18" : ""
-        }`}
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-plum text-white transition-colors hover:bg-plum-hover active:scale-95"
       >
         {playing ? (
           <PauseIcon className="h-[18px] w-[18px]" />
@@ -105,7 +117,7 @@ export function AudioPlayer({
       {variant === "waveform" ? (
         <>
           <div
-            className="flex h-10 flex-1 cursor-pointer items-center justify-between gap-[3px]"
+            className="flex h-9 flex-1 cursor-pointer items-center justify-between gap-[3px]"
             role="slider"
             aria-label="Seek audio"
             aria-valuemin={0}
@@ -114,9 +126,7 @@ export function AudioPlayer({
             tabIndex={0}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
-              if (rect.width > 0) {
-                seekToRatio((e.clientX - rect.left) / rect.width);
-              }
+              if (rect.width > 0) seekToRatio((e.clientX - rect.left) / rect.width);
             }}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight") seekToRatio(progress + 0.1);
@@ -128,18 +138,18 @@ export function AudioPlayer({
               return (
                 <span
                   key={idx}
-                  className={`w-[3px] rounded-full transition-all duration-150 ${
-                    active ? "bg-hot-pink" : "bg-hot-pink/22"
-                  } ${playing && active ? "animate-pitaara-eq" : ""}`}
+                  className={`w-[3px] rounded-full transition-colors ${
+                    active ? "bg-plum" : "bg-line-strong"
+                  } ${playing && active ? "animate-pitaara-wave" : ""}`}
                   style={{
                     height: `${height}px`,
-                    animationDelay: `${(idx % 5) * 90}ms`,
+                    animationDelay: `${(idx % 5) * 80}ms`,
                   }}
                 />
               );
             })}
           </div>
-          <span className="shrink-0 rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-bold tabular-nums text-muted">
+          <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">
             {error ? "—" : `${formatTimer(currentTime)} / ${formatTimer(duration)}`}
           </span>
         </>
@@ -147,7 +157,7 @@ export function AudioPlayer({
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-ink">{label}</p>
           {duration > 0 ? (
-            <p className="text-[11px] font-semibold tabular-nums text-muted">
+            <p className="text-xs font-medium tabular-nums text-muted">
               {formatTimer(duration)}
             </p>
           ) : null}

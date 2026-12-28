@@ -44,12 +44,21 @@ export function sanitizeTelHref(phone: string | null | undefined): string | null
 }
 
 const AVATAR_COLORS = [
-  "bg-gradient-to-br from-[#F9C0B3] to-[#EE8B79] text-[#4C1712]",
-  "bg-gradient-to-br from-[#FFE08A] to-[#F5B02B] text-[#4D2E00]",
-  "bg-gradient-to-br from-[#DCECC4] to-[#B7D48F] text-[#223B17]",
-  "bg-gradient-to-br from-[#F7C2D6] to-[#E68BAE] text-[#53112B]",
-  "bg-gradient-to-br from-[#C9DCF7] to-[#98B9EC] text-[#172B4D]",
-  "bg-gradient-to-br from-[#FCD6A5] to-[#F1A963] text-[#4D2707]",
+  "bg-[#FE9E91] text-[#231519]",
+  "bg-[#FDB022] text-[#231519]",
+  "bg-[#CFE0A6] text-[#231519]",
+  "bg-[#F7C2D2] text-[#231519]",
+  "bg-[#C9DDF2] text-[#231519]",
+  "bg-[#FEFACA] text-[#231519]",
+];
+
+const PARCHI_HEX_COLORS = [
+  "#FE9E91",
+  "#FDB022",
+  "#CFE0A6",
+  "#F7C2D2",
+  "#C9DDF2",
+  "#FEFACA",
 ];
 
 export function avatarColorClass(seed: string): string {
@@ -58,6 +67,39 @@ export function avatarColorClass(seed: string): string {
     hash = (hash * 31 + seed.charCodeAt(i)) % AVATAR_COLORS.length;
   }
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+export function parchiHexColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) % PARCHI_HEX_COLORS.length;
+  }
+  return PARCHI_HEX_COLORS[Math.abs(hash) % PARCHI_HEX_COLORS.length];
+}
+
+export function deriveShortTeaserTitle(
+  text: string | null | undefined,
+  kind: "voice" | "text" = "text",
+  hasPhoto = false
+): string {
+  if (text && text.trim()) {
+    const words = text.trim().replace(/["""'']/g, "").split(/\s+/).slice(0, 3);
+    const short = words.join(" ");
+    return short.length > 22 ? `${short.slice(0, 21).trim()}…` : short;
+  }
+  if (hasPhoto) return "New photo";
+  if (kind === "voice") return "Voice note";
+  return "New parchi";
+}
+
+export function splitIntoSentences(text: string): string[] {
+  const cleaned = text.trim();
+  if (!cleaned) return [];
+  const parts = cleaned
+    .split(/(?<=[.!?।])\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts : [cleaned];
 }
 
 export function relativeShortDate(iso: string | null | undefined): string {
