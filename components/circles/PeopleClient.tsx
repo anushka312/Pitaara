@@ -8,6 +8,7 @@ import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import {
   formatRecapShort,
   languageLabel,
@@ -55,6 +56,7 @@ export function PeopleClient({
   initialTab?: "friends" | "groups";
 }) {
   const { t, lang } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [tab, setTab] = useState<"friends" | "groups">(initialTab);
   const [circles, setCircles] = useState<CircleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,17 +197,42 @@ export function PeopleClient({
               const other =
                 invite.type === "direct"
                   ? invite.members.find((m) => m.user_id !== myUserId)
-                  : null;
-              const title = invite.name || other?.name || invite.type;
+                  : invite.members.find((m) => m.user_id === invite.created_by) ?? null;
+              const title =
+                invite.name ||
+                (invite.type === "direct" ? other?.name : null) ||
+                invite.type;
+              const profileTarget = other?.username ?? null;
               return (
                 <div
                   key={invite.id}
                   className="flex items-center justify-between gap-3 rounded-[14px] border border-[#F1E6D6] bg-white px-3 py-2.5"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <AvatarCircle name={title} photoUrl={other?.photo_url} size="sm" />
-                    <span className="truncate font-semibold text-[#1F1A1D]">{title}</span>
-                  </div>
+                  {profileTarget ? (
+                    <button
+                      type="button"
+                      onClick={() => openProfile(profileTarget)}
+                      aria-label={`Open ${other?.name || title}’s profile`}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
+                    >
+                      <AvatarCircle name={title} photoUrl={other?.photo_url} size="sm" />
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-[#1F1A1D]">
+                          {title}
+                        </div>
+                        {invite.type !== "direct" && other?.name ? (
+                          <div className="truncate text-[11px] text-[#554D52]">
+                            Invited by {other.name}
+                          </div>
+                        ) : null}
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <AvatarCircle name={title} photoUrl={other?.photo_url} size="sm" />
+                      <span className="truncate font-semibold text-[#1F1A1D]">{title}</span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleAcceptInvite(invite.id)}
@@ -258,24 +285,33 @@ export function PeopleClient({
                     idx > 0 ? "border-t border-[#F1E6D6]" : ""
                   }`}
                 >
-                  <Link
-                    href={`/chat/${circle.id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3"
+                  <button
+                    type="button"
+                    onClick={() => other?.username && openProfile(other.username)}
+                    aria-label={`Open ${other?.name || "Friend"}’s profile`}
+                    className="flex-none cursor-pointer border-0 bg-transparent p-0"
                   >
                     <AvatarCircle
                       name={other?.name || "Friend"}
                       photoUrl={other?.photo_url}
                     />
-                    <div className="min-w-0 flex-1 leading-[1.45]">
-                      <div className="truncate font-semibold text-[#1F1A1D]">
-                        {other?.name || "Friend"}
-                      </div>
-                      <div className="truncate text-[13px] text-[#554D52]">
-                        {languageLabel(other?.language, lang)}
-                        {other?.joined_at ? ` · ${relativeShortDate(other.joined_at)}` : ""}
-                      </div>
-                    </div>
-                  </Link>
+                  </button>
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <button
+                      type="button"
+                      onClick={() => other?.username && openProfile(other.username)}
+                      className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
+                    >
+                      {other?.name || "Friend"}
+                    </button>
+                    <Link
+                      href={`/chat/${circle.id}`}
+                      className="block truncate text-[13px] text-[#554D52]"
+                    >
+                      {languageLabel(other?.language, lang)}
+                      {other?.joined_at ? ` · ${relativeShortDate(other.joined_at)}` : ""}
+                    </Link>
+                  </div>
                   {telHref ? (
                     <a
                       href={telHref}

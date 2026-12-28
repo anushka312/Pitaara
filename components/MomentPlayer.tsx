@@ -8,6 +8,7 @@ import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { sanitizeTelHref, splitIntoSentences } from "@/lib/format";
 import { getUiLanguageMeta } from "@/lib/i18n";
 
@@ -31,6 +32,7 @@ export interface MomentPlayerPost {
  */
 export function MomentPlayer({
   senderName,
+  senderUsername,
   senderPhone,
   senderPhotoUrl,
   groupTitle,
@@ -49,12 +51,15 @@ export function MomentPlayer({
   onClose,
   onShowTranslated,
   onShowOriginal,
+  onShowSlower,
+  isSlowerNative = false,
   onToggleSave,
   onReply,
   onNext,
   nextLabel,
 }: {
   senderName: string;
+  senderUsername?: string | null;
   senderPhone: string | null;
   senderPhotoUrl: string | null;
   groupTitle: string;
@@ -73,12 +78,15 @@ export function MomentPlayer({
   onClose: () => void;
   onShowTranslated: () => void;
   onShowOriginal: () => void;
+  onShowSlower?: () => void;
+  isSlowerNative?: boolean;
   onToggleSave: () => void;
   onReply: () => void;
   onNext: () => void;
   nextLabel: string;
 }) {
   const { lang, t } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [mode, setMode] = useState<"translated" | "original" | "slower">(
     isTranslated ? "translated" : "original"
   );
@@ -104,6 +112,8 @@ export function MomentPlayer({
       onShowTranslated();
     } else if (next === "original") {
       onShowOriginal();
+    } else if (next === "slower") {
+      onShowSlower?.();
     }
   };
 
@@ -149,21 +159,42 @@ export function MomentPlayer({
 
         <div className="pitaara-card overflow-hidden">
           <div className="flex min-h-[68px] items-center gap-3 px-[14px]">
-            <AvatarCircle name={senderName} photoUrl={senderPhotoUrl} size="md" />
-            <div className="min-w-0 flex-1 leading-[1.45]">
-              <div className="truncate font-semibold text-[#1F1A1D]">
-                {senderName}
-              </div>
-              <div className="truncate text-[13px] text-[#554D52]">
-                {groupTitle} · {groupIndex + 1} of {groupCount}
-              </div>
-            </div>
+            {senderUsername ? (
+              <button
+                type="button"
+                onClick={() => openProfile(senderUsername)}
+                aria-label={`Open ${senderName}’s profile`}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left"
+              >
+                <AvatarCircle name={senderName} photoUrl={senderPhotoUrl} size="md" />
+                <div className="min-w-0 flex-1 leading-[1.45]">
+                  <div className="truncate font-semibold text-[#1F1A1D]">
+                    {senderName}
+                  </div>
+                  <div className="truncate text-[13px] text-[#554D52]">
+                    {groupTitle} · {groupIndex + 1} of {groupCount}
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <>
+                <AvatarCircle name={senderName} photoUrl={senderPhotoUrl} size="md" />
+                <div className="min-w-0 flex-1 leading-[1.45]">
+                  <div className="truncate font-semibold text-[#1F1A1D]">
+                    {senderName}
+                  </div>
+                  <div className="truncate text-[13px] text-[#554D52]">
+                    {groupTitle} · {groupIndex + 1} of {groupCount}
+                  </div>
+                </div>
+              </>
+            )}
             {activeAudioUrl ? (
               <AudioPlayer
                 src={activeAudioUrl}
                 variant="iconOnly"
                 tone="primary"
-                playbackRate={mode === "slower" ? 0.75 : 1}
+                playbackRate={mode === "slower" && !isSlowerNative ? 0.75 : 1}
                 onProgress={(ratio) => setProgressRatio(ratio)}
               />
             ) : null}
@@ -203,10 +234,13 @@ export function MomentPlayer({
           options={[
             {
               value: "translated",
-              label: translating ? "…" : activeLangMeta.nativeName,
+              label: translating && mode === "translated" ? "…" : activeLangMeta.nativeName,
             },
             { value: "original", label: t.original },
-            { value: "slower", label: t.slower },
+            {
+              value: "slower",
+              label: translating && mode === "slower" ? "…" : t.slower,
+            },
           ]}
         />
       </main>

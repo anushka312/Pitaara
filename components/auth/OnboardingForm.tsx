@@ -28,6 +28,7 @@ export function OnboardingForm({
   const [username, setUsername] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("Female");
+  const [style, setStyle] = useState<"simple" | "casual">("simple");
   const [phone, setPhone] = useState("");
   const [language, setLanguage] = useState("en-IN");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -143,6 +144,7 @@ export function OnboardingForm({
       formData.append("username", cleanUser);
       if (age) formData.append("age", age);
       if (gender) formData.append("gender", gender);
+      formData.append("style", style);
       if (phone) formData.append("phone", phone);
       formData.append("language", language);
       if (photoFile) formData.append("photo", photoFile);
@@ -295,15 +297,27 @@ export function OnboardingForm({
         </div>
 
         <div className="flex flex-col gap-[6px]">
-          <SectionHeader title="Gender" />
+          <SectionHeader title="Message style" />
           <SegmentedToggle
-            ariaLabel="Gender"
+            ariaLabel="Message style"
+            value={style}
+            onChange={setStyle}
+            options={[
+              { value: "simple", label: "Simple" },
+              { value: "casual", label: "Casual" },
+            ]}
+          />
+        </div>
+
+        <div className="flex flex-col gap-[6px]">
+          <SectionHeader title="Voice" />
+          <SegmentedToggle
+            ariaLabel="Voice"
             value={gender}
             onChange={setGender}
             options={[
               { value: "Female", label: "Female" },
               { value: "Male", label: "Male" },
-              { value: "Other", label: "Other" },
             ]}
           />
         </div>

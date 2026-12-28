@@ -7,6 +7,7 @@ import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { shareOrCopyInvite } from "@/lib/share";
 
 interface UserSearchResult {
@@ -30,6 +31,7 @@ export function AddFriendClient({
   initialQuery?: string;
 }) {
   const router = useRouter();
+  const { openProfile } = useProfileSheet();
   const [username, setUsername] = useState(initialQuery);
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -189,15 +191,22 @@ export function AddFriendClient({
                     idx > 0 ? "border-t border-[#F1E6D6]" : ""
                   }`}
                 >
-                  <AvatarCircle name={person.name} photoUrl={person.photo_url} />
-                  <div className="min-w-0 flex-1 leading-[1.45]">
-                    <div className="truncate font-semibold text-[#1F1A1D]">
-                      {person.name}
+                  <button
+                    type="button"
+                    onClick={() => openProfile(person.username)}
+                    aria-label={`Open ${person.name}’s profile`}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left"
+                  >
+                    <AvatarCircle name={person.name} photoUrl={person.photo_url} />
+                    <div className="min-w-0 flex-1 leading-[1.45]">
+                      <div className="truncate font-semibold text-[#1F1A1D]">
+                        {person.name}
+                      </div>
+                      <div className="truncate text-[13px] text-[#554D52]">
+                        @{person.username}
+                      </div>
                     </div>
-                    <div className="truncate text-[13px] text-[#554D52]">
-                      @{person.username}
-                    </div>
-                  </div>
+                  </button>
                   <button
                     type="button"
                     disabled={addingUsername === person.username}

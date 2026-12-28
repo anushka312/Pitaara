@@ -9,6 +9,7 @@ import {
 import { cookies } from "next/headers";
 import { UI_LANG_COOKIE, normalizeUiLang } from "@/lib/i18n";
 import { I18nProvider } from "@/components/I18nProvider";
+import { ProfileProvider } from "@/components/profile/ProfileProvider";
 import "./globals.css";
 
 const bricolageGrotesque = Bricolage_Grotesque({
@@ -77,9 +78,11 @@ export default async function RootLayout({
     >
       <body className="min-h-dvh antialiased">
         <I18nProvider initialLang={initialLang}>
-          <div className="pitaara-shell relative mx-auto min-h-dvh w-full max-w-[390px] overflow-x-clip px-5 pt-0 pb-24">
-            {children}
-          </div>
+          <ProfileProvider>
+            <div className="pitaara-shell relative mx-auto min-h-dvh w-full max-w-[390px] overflow-x-clip px-5 pt-0 pb-24">
+              {children}
+            </div>
+          </ProfileProvider>
         </I18nProvider>
       </body>
     </html>

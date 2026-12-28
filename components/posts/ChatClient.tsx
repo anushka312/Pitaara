@@ -12,6 +12,7 @@ import {
 } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
+import { useProfileSheet } from "@/components/profile/ProfileProvider";
 import { RecordModal } from "@/components/record/RecordModal";
 import { formatRecapShort, languageLabel, sanitizeTelHref } from "@/lib/format";
 import { shareOrCopyInvite } from "@/lib/share";
@@ -77,6 +78,7 @@ export function ChatClient({
   myUserId: string;
 }) {
   const { t, lang } = useI18n();
+  const { openProfile } = useProfileSheet();
   const [posts, setPosts] = useState<ChatPost[]>([]);
   const [waitingCount, setWaitingCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -294,9 +296,19 @@ export function ChatClient({
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 truncate text-[18px] font-extrabold leading-tight text-[#1F1A1D]">
-            {circleName}
-          </h1>
+          {circleType === "direct" && otherMember?.username ? (
+            <button
+              type="button"
+              onClick={() => openProfile(otherMember.username)}
+              className="m-0 block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[18px] font-extrabold leading-tight text-[#1F1A1D]"
+            >
+              {circleName}
+            </button>
+          ) : (
+            <h1 className="m-0 truncate text-[18px] font-extrabold leading-tight text-[#1F1A1D]">
+              {circleName}
+            </h1>
+          )}
           {circleType === "direct" ? (
             <div className="truncate text-[12px] font-medium text-[#554D52]">
               {t.readsIn(languageLabel(otherMember?.language, lang))}
@@ -351,9 +363,15 @@ export function ChatClient({
             </div>
             <ul className="divide-y divide-[#F1E6D6]">
               {members.map((m) => (
-                <li key={m.user_id} className="flex items-center justify-between py-2">
-                  <span className="font-semibold text-[#1F1A1D]">{m.name}</span>
-                  <span className="text-[12px] text-[#554D52]">@{m.username}</span>
+                <li key={m.user_id} className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => openProfile(m.username)}
+                    className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-1.5 text-left"
+                  >
+                    <span className="font-semibold text-[#1F1A1D]">{m.name}</span>
+                    <span className="text-[12px] text-[#554D52]">@{m.username}</span>
+                  </button>
                 </li>
               ))}
             </ul>

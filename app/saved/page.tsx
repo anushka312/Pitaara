@@ -6,12 +6,18 @@ export const metadata: Metadata = {
   title: "Saved moments",
 };
 
-export default async function SavedPage() {
+export default async function SavedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
   await requirePageProfile();
+  const params = await searchParams;
+  const senderFilterId = typeof params.from === "string" ? params.from.trim() : null;
 
   return (
     <main>
-      <SavedClient />
+      <SavedClient senderFilterId={senderFilterId} />
     </main>
   );
 }
