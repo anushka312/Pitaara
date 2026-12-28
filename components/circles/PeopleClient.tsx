@@ -5,7 +5,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { BigButton } from "@/components/BigButton";
 import { PhoneIcon, PlusIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
-import { AvatarCircle } from "@/components/PitaaraArt";
+import { AvatarCircle, GroupAvatar } from "@/components/PitaaraArt";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import { useProfileSheet } from "@/components/profile/ProfileProvider";
@@ -396,7 +396,13 @@ export function PeopleClient({
                     idx > 0 ? "border-t border-[#F1E6D6]" : ""
                   }`}
                 >
-                  <AvatarCircle name={group.name || group.type} />
+                  <GroupAvatar
+                    name={group.name || group.type}
+                    members={group.members.map((m) => ({
+                      name: m.name,
+                      photo_url: m.photo_url,
+                    }))}
+                  />
                   <div className="min-w-0 flex-1 leading-[1.45]">
                     <div className="truncate font-semibold text-[#1F1A1D]">
                       {group.name || group.type}

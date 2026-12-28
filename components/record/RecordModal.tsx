@@ -60,6 +60,7 @@ export function RecordModal({
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
+  const startedAtRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const photoDataUrlRef = useRef<string | null>(null);
   const photoFilenameRef = useRef<string | null>(null);
@@ -387,7 +388,12 @@ export function RecordModal({
       };
 
       recorder.onstop = () => {
-        const elapsed = secondsRef.current;
+        const wallElapsed =
+          startedAtRef.current !== null
+            ? (Date.now() - startedAtRef.current) / 1000
+            : secondsRef.current;
+        const elapsed = Math.max(secondsRef.current, wallElapsed);
+        startedAtRef.current = null;
         const rawMimeType = recorder.mimeType || chosen.mimeType || "audio/webm";
         const mimeType = rawMimeType.split(";")[0].trim().toLowerCase() || "audio/webm";
         const ext = extensionForMimeType(mimeType);
@@ -406,19 +412,24 @@ export function RecordModal({
         void processAudioBlob(blob, `moment.${ext}`, Math.max(1, elapsed));
       };
 
+      startedAtRef.current = Date.now();
       recorder.start(250);
       setStatus("recording");
       startWaveformMonitor(stream);
 
       timerRef.current = setInterval(() => {
-        secondsRef.current += 1;
-        setSeconds(secondsRef.current);
-        if (secondsRef.current >= MAX_SECONDS) {
+        const nextSec =
+          startedAtRef.current !== null
+            ? Math.min(MAX_SECONDS, Math.floor((Date.now() - startedAtRef.current) / 1000))
+            : secondsRef.current + 1;
+        secondsRef.current = nextSec;
+        setSeconds(nextSec);
+        if (nextSec >= MAX_SECONDS) {
           if (recorderRef.current && recorderRef.current.state === "recording") {
             recorderRef.current.stop();
           }
         }
-      }, 1000);
+      }, 250);
     } catch (err) {
       cleanupMedia();
       void listAudioInputDevices().then(setDevices);

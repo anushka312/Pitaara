@@ -320,6 +320,7 @@ export async function runVoiceTranslationPipeline({
 
   let translatedText = "";
   let usedModel = "mayura:v1";
+  let senderGender: string | null = null;
 
   try {
     const { data: senderRow } = await admin
@@ -328,11 +329,13 @@ export async function runVoiceTranslationPipeline({
       .eq("id", post.sender_id as string)
       .maybeSingle();
 
+    senderGender = (senderRow?.gender as string | null) ?? null;
+
     const translated = await translateTextForPipeline({
       text: transcript,
       sourceLanguage: detectedLanguage,
       targetLanguage: safeTarget,
-      speakerGender: (senderRow?.gender as string | null) ?? null,
+      speakerGender: senderGender,
     });
     translatedText = translated.text;
     usedModel = translated.model;
@@ -361,7 +364,7 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Step 6: Synthesize speech with bulbul:v3, speaker "shubh" (max 2500 chars)
+  // Step 6: Synthesize speech with bulbul:v3 using the sender's gender-matched speaker
   let ttsAudioPath: string | null = null;
   let ttsAudioUrl: string | null = null;
   let ttsSpeaker = DEFAULT_TTS_SPEAKER;
@@ -371,7 +374,8 @@ export async function runVoiceTranslationPipeline({
       text: translatedText.slice(0, MAX_TTS_TEXT_CHARS),
       languageCode: safeTarget,
       pace: normalizedPace,
-      speaker: speakerOverride ?? DEFAULT_TTS_SPEAKER,
+      speaker: speakerOverride ?? undefined,
+      gender: senderGender,
       outputCodec: "mp3",
       sampleRate: 24000,
     });

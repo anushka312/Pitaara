@@ -83,7 +83,6 @@ async function getOrCreateTranslation(
     targetLanguage: languageRaw,
     pace: Number(paceInput.toFixed(2)),
     styleOverride: styleRaw,
-    speakerOverride: "shubh",
   });
 
   return NextResponse.json({

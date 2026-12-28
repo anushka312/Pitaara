@@ -746,22 +746,48 @@ export function RecapClient({
         <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
           {t.pitaaraTitle}
         </h1>
-        {circles.length > 0 ? (
-          <select
-            aria-label="Choose circle"
-            value={selectedCircleId}
-            onChange={(e) => setSelectedCircleId(e.target.value)}
-            className="max-w-[160px] cursor-pointer truncate border-0 bg-transparent text-right text-[13px] font-medium text-[#554D52]"
-          >
-            <option value="">All circles</option>
-            {circles.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name || c.type}
-              </option>
-            ))}
-          </select>
-        ) : null}
       </header>
+
+      {circles.length > 0 ? (
+        <div
+          role="tablist"
+          aria-label="Choose group"
+          className="mb-3 flex flex-none gap-2 overflow-x-auto pb-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedCircleId === ""}
+            onClick={() => setSelectedCircleId("")}
+            className={`shrink-0 cursor-pointer rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+              selectedCircleId === ""
+                ? "border-0 bg-[#351503] text-white"
+                : "border border-[#F1E6D6] bg-white text-[#554D52]"
+            }`}
+          >
+            {t.allCircles}
+          </button>
+          {circles.map((c) => {
+            const active = selectedCircleId === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCircleId(c.id)}
+                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                  active
+                    ? "border-0 bg-[#351503] text-white"
+                    : "border border-[#F1E6D6] bg-white text-[#554D52]"
+                }`}
+              >
+                {c.name || c.type}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {error ? <Message tone="error">{error}</Message> : null}
 

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
-import { AvatarCircle } from "@/components/PitaaraArt";
+import { AvatarCircle, GroupAvatar } from "@/components/PitaaraArt";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
@@ -113,7 +113,10 @@ export function SendToClient({
         id: c.id,
         label: c.name || c.type,
         sublabel: `${c.members.length} ${c.members.length === 1 ? "person" : "people"}`,
-        photoUrl: null,
+        members: c.members.map((m) => ({
+          name: m.name,
+          photo_url: m.photo_url ?? null,
+        })),
       }));
   }, [circles]);
 
@@ -338,7 +341,7 @@ export function SendToClient({
                           idx > 0 ? "border-t border-[#F1E6D6]" : ""
                         }`}
                       >
-                        <AvatarCircle name={group.label} />
+                        <GroupAvatar name={group.label} members={group.members} />
                         <div className="min-w-0 flex-1 leading-[1.45]">
                           <div className="truncate font-semibold text-[#1F1A1D]">
                             {group.label}
