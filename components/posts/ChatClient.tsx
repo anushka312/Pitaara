@@ -267,9 +267,22 @@ export function ChatClient({
     setTranslatingId(post.id);
     try {
       const res = await fetch(`/api/posts/${post.id}/translation`);
-      const data = (await res.json()) as { translation?: TranslationCache; error?: string };
+      const data = (await res.json()) as {
+        translation?: TranslationCache;
+        translation_unavailable?: boolean;
+        warning?: string | null;
+        error?: string;
+      };
       if (res.ok && data.translation) {
-        setTranslations((prev) => ({ ...prev, [post.id]: data.translation! }));
+        setTranslations((prev) => ({
+          ...prev,
+          [post.id]: {
+            ...data.translation!,
+            translation_unavailable: Boolean(
+              data.translation_unavailable ?? data.translation?.translation_unavailable
+            ),
+          },
+        }));
         setShowOriginal((prev) => ({ ...prev, [post.id]: false }));
       } else {
         setError(data.error ?? t.errorGeneric);
@@ -586,7 +599,11 @@ export function ChatClient({
               <div
                 key={post.id}
                 onClick={() => {
-                  if (!post.is_mine && post.original_text && translatingId !== post.id) {
+                  if (
+                    !post.is_mine &&
+                    (post.original_text || post.audio_url) &&
+                    translatingId !== post.id
+                  ) {
                     void handleTranslate(post);
                   }
                 }}

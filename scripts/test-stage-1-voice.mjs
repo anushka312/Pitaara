@@ -18,7 +18,7 @@ await test("uses current verified Sarvam models and limits", () => {
   assert.equal(helpers.SARVAM_TRANSLATE_FALLBACK_MODEL, "mayura:v1");
   assert.equal(helpers.SARVAM_TRANSLATE_EXTENDED_MODEL, "sarvam-translate:v1");
   assert.equal(helpers.SARVAM_TTS_MODEL, "bulbul:v4-flash");
-  assert.equal(helpers.DEFAULT_TTS_SPEAKER, "shubh");
+  assert.equal(helpers.DEFAULT_TTS_SPEAKER, "shubh_enhi_ads");
   assert.equal(helpers.DEFAULT_FEMALE_TTS_SPEAKER, "ishita_en_social");
   assert.equal(helpers.MAX_AUDIO_DURATION_SECONDS, 30);
   assert.equal(helpers.MAX_MAYURA_INPUT_CHARS, 1000);
@@ -38,14 +38,16 @@ await test("splits long text into <= 1000-char chunks for mayura:v1", () => {
   }
 });
 
-await test("picks verified bulbul:v4-flash speakers (shubh male, ishita_en_social female)", () => {
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, null), "shubh");
-  assert.equal(helpers.pickDefaultSpeaker("ta-IN", null, null), "shubh");
-  assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "male"), "shubh");
+await test("picks verified bulbul:v4-flash persona IDs (shubh_enhi_ads male, ishita_en_social female)", () => {
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, null), "shubh_enhi_ads");
+  assert.equal(helpers.pickDefaultSpeaker("ta-IN", null, null), "shubh_enhi_ads");
+  assert.equal(helpers.pickDefaultSpeaker("en-IN", null, "male"), "shubh_enhi_ads");
   assert.equal(helpers.pickDefaultSpeaker("hi-IN", null, "female"), "ishita_en_social");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "aditi", "female"), "aditi");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "Priya", null), "priya");
-  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "unknown_v4_persona", null), "shubh");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "ishita_hi_ads", "female"), "ishita_hi_ads");
+  // Legacy v3 short names must fall back safely instead of sending an invalid speaker to v4-flash
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "shubh", null), "shubh_enhi_ads");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "Priya", "female"), "ishita_en_social");
+  assert.equal(helpers.pickDefaultSpeaker("hi-IN", "unknown_v4_persona", null), "shubh_enhi_ads");
 });
 
 await test("maps listener style to valid mayura:v1 modes", () => {
@@ -97,7 +99,7 @@ await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
     if (String(url).endsWith("/text-to-speech")) {
       const payload = JSON.parse(init.body);
       assert.equal(payload.model, "bulbul:v4-flash");
-      assert.equal(payload.speaker, "shubh");
+      assert.equal(payload.speaker, "shubh_enhi_ads");
       assert.equal(payload.language_code, "ta-IN");
       return new Response(
         JSON.stringify({
@@ -128,9 +130,9 @@ await test("mocked pipeline: Hindi (hi-IN) -> Tamil (ta-IN)", async () => {
     const tts = await sarvam.synthesizeSpeech({
       text: tr.text,
       languageCode: "ta-IN",
-      speaker: "shubh",
+      gender: "male",
     });
-    assert.equal(tts.speaker, "shubh");
+    assert.equal(tts.speaker, "shubh_enhi_ads");
     assert.equal(tts.audioBuffer.toString(), "fake-ta-mp3");
     assert.equal(calls.length, 3);
   } finally {
@@ -165,7 +167,7 @@ await test("mocked pipeline: English (en-IN) -> Hindi (hi-IN)", async () => {
     if (String(url).endsWith("/text-to-speech")) {
       const payload = JSON.parse(init.body);
       assert.equal(payload.model, "bulbul:v4-flash");
-      assert.equal(payload.speaker, "shubh");
+      assert.equal(payload.speaker, "ishita_en_social");
       assert.equal(payload.language_code, "hi-IN");
       return new Response(
         JSON.stringify({
@@ -183,13 +185,15 @@ await test("mocked pipeline: English (en-IN) -> Hindi (hi-IN)", async () => {
       text: "I will come home this evening.",
       sourceLanguage: "en-IN",
       targetLanguage: "hi-IN",
+      speakerGender: "Female",
     });
     assert.equal(tr.text, "आज शाम मैं घर आऊँगी।");
     const tts = await sarvam.synthesizeSpeech({
       text: tr.text,
       languageCode: "hi-IN",
-      speaker: "shubh",
+      gender: "Female",
     });
+    assert.equal(tts.speaker, "ishita_en_social");
     assert.equal(tts.audioBuffer.toString(), "fake-hi-mp3");
   } finally {
     globalThis.fetch = prevFetch;
