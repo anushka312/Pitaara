@@ -3,15 +3,10 @@
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { BigButton } from "@/components/BigButton";
-import {
-  ChevronRightIcon,
-  ClockIcon,
-  MessageIcon,
-  PhoneIcon,
-  PlusIcon,
-} from "@/components/Icons";
+import { PhoneIcon, PlusIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
 import {
   formatRecapShort,
@@ -49,6 +44,9 @@ interface CircleItem {
   members: CircleMemberSummary[];
 }
 
+/**
+ * Exact People & Groups screens from pitaara-ui_(1).html.
+ */
 export function PeopleClient({
   myUserId,
   initialTab = "friends",
@@ -62,8 +60,7 @@ export function PeopleClient({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "friend" | "join">("none");
-  const [friendUsername, setFriendUsername] = useState("");
+  const [showJoin, setShowJoin] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -109,33 +106,6 @@ export function PeopleClient({
   const joinedDirect = circles.filter((c) => c.my_status === "joined" && c.type === "direct");
   const joinedGroups = circles.filter((c) => c.my_status === "joined" && c.type !== "direct");
 
-  async function handleAddFriend(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/circles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "direct", username: friendUsername.trim().toLowerCase() }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error ?? t.errorGeneric);
-        return;
-      }
-      setFriendUsername("");
-      setPanel("none");
-      setSuccess("Chat ready!");
-      await loadCircles();
-    } catch {
-      setError(t.errorGeneric);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleJoinCode(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -158,7 +128,7 @@ export function PeopleClient({
         return;
       }
       setInviteCode("");
-      setPanel("none");
+      setShowJoin(false);
       setSuccess("Joined!");
       await loadCircles();
     } catch {
@@ -185,56 +155,42 @@ export function PeopleClient({
   }
 
   return (
-    <div className="space-y-5 animate-pitaara-slide-in">
-      <header className="pt-1">
-        <h1 className="font-title text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
-          {t.peopleTitle}
+    <div className="flex min-h-[calc(100dvh-6rem)] flex-col gap-4">
+      <header className="flex h-[72px] flex-none items-center gap-3">
+        <h1 className="m-0 flex-1 text-[26px] font-extrabold text-[#1F1A1D]">
+          People
         </h1>
+        <Link
+          href={tab === "groups" ? "/people/create-group" : "/add-friend"}
+          aria-label={tab === "groups" ? "Create group" : "Add friend"}
+          className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-white text-[#1F1A1D]"
+        >
+          <PlusIcon className="h-5 w-5" />
+        </Link>
       </header>
 
-      {/* Flat segmented toggle */}
-      <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
-        <button
-          type="button"
-          onClick={() => {
-            setTab("friends");
-            setPanel("none");
-          }}
-          className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold transition-colors ${
-            tab === "friends" ? "bg-surface text-ink" : "text-muted hover:text-ink"
-          }`}
-        >
-          {t.friends}
-          {joinedDirect.length > 0 ? (
-            <span className="ml-1.5 text-xs text-muted">{joinedDirect.length}</span>
-          ) : null}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab("groups");
-            setPanel("none");
-          }}
-          className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold transition-colors ${
-            tab === "groups" ? "bg-surface text-ink" : "text-muted hover:text-ink"
-          }`}
-        >
-          {t.groups}
-          {joinedGroups.length > 0 ? (
-            <span className="ml-1.5 text-xs text-muted">{joinedGroups.length}</span>
-          ) : null}
-        </button>
-      </div>
+      <SegmentedToggle
+        ariaLabel="People tabs"
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setShowJoin(false);
+        }}
+        options={[
+          { value: "friends", label: "Friends" },
+          { value: "groups", label: "Groups" },
+        ]}
+      />
 
       {error ? <Message tone="error">{error}</Message> : null}
       {success ? <Message tone="success">{success}</Message> : null}
 
       {pendingInvites.length > 0 ? (
-        <section className="space-y-2 rounded-[20px] border border-marigold bg-cream p-4">
-          <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-ink">
-            {t.pendingInvites}
-          </h2>
-          <div className="space-y-2">
+        <section className="rounded-[18px] border border-[#F0D48A] bg-[#FFF3C9] p-3.5">
+          <div className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#1F1A1D]">
+            Pending invites
+          </div>
+          <div className="flex flex-col gap-2">
             {pendingInvites.map((invite) => {
               const other =
                 invite.type === "direct"
@@ -244,18 +200,18 @@ export function PeopleClient({
               return (
                 <div
                   key={invite.id}
-                  className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-[14px] border border-[#F1E6D6] bg-white px-3 py-2.5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <AvatarCircle name={title} photoUrl={other?.photo_url} size="sm" />
-                    <p className="truncate font-title text-[15px] font-bold text-ink">{title}</p>
+                    <span className="truncate font-semibold text-[#1F1A1D]">{title}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleAcceptInvite(invite.id)}
-                    className="h-9 shrink-0 cursor-pointer rounded-[12px] bg-green px-3.5 text-xs font-bold text-white"
+                    className="h-9 shrink-0 cursor-pointer rounded-[10px] bg-[#2F6B1F] px-3.5 text-[13px] font-semibold text-white"
                   >
-                    {t.accept}
+                    Accept
                   </button>
                 </div>
               );
@@ -265,177 +221,149 @@ export function PeopleClient({
       ) : null}
 
       {loading ? (
-        <div className="pitaara-card divide-y divide-line overflow-hidden">
+        <div className="pitaara-card overflow-hidden">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex animate-pulse items-center gap-3 px-4 py-3.5">
-              <div className="h-11 w-11 rounded-full bg-surface-muted" />
+            <div
+              key={i}
+              className={`flex min-h-[68px] animate-pulse items-center gap-3 px-[14px] ${
+                i > 0 ? "border-t border-[#F1E6D6]" : ""
+              }`}
+            >
+              <div className="h-[44px] w-[44px] rounded-full bg-[#F3EEE9]" />
               <div className="flex-1 space-y-2">
-                <div className="h-3.5 w-28 rounded bg-surface-muted" />
-                <div className="h-3 w-20 rounded bg-surface-muted" />
+                <div className="h-3.5 w-24 rounded bg-[#F3EEE9]" />
+                <div className="h-3 w-32 rounded bg-[#F3EEE9]" />
               </div>
             </div>
           ))}
         </div>
       ) : tab === "friends" ? (
-        <div className="space-y-4">
-          {joinedDirect.length === 0 ? (
-            <div className="pitaara-card px-5 py-8 text-center">
-              <p className="text-sm text-muted">{t.noFriendsYet}</p>
-            </div>
-          ) : (
-            <div className="pitaara-card divide-y divide-line overflow-hidden">
-              {joinedDirect.map((circle) => {
-                const other =
-                  circle.members.find((m) => m.user_id !== myUserId) ?? circle.members[0];
-                const telHref = sanitizeTelHref(other?.phone);
-                return (
-                  <div
-                    key={circle.id}
-                    className="flex items-center justify-between gap-2.5 px-4 py-3.5"
+        joinedDirect.length === 0 ? (
+          <div className="pitaara-card px-4 py-8 text-center">
+            <p className="text-[14px] text-[#554D52]">{t.noFriendsYet}</p>
+            <Link href="/add-friend" className="mt-4 block">
+              <BigButton variant="primary">Add a person</BigButton>
+            </Link>
+          </div>
+        ) : (
+          <div className="pitaara-card overflow-hidden">
+            {joinedDirect.map((circle, idx) => {
+              const other =
+                circle.members.find((m) => m.user_id !== myUserId) ?? circle.members[0];
+              const telHref = sanitizeTelHref(other?.phone);
+              return (
+                <div
+                  key={circle.id}
+                  className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                    idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                  }`}
+                >
+                  <Link
+                    href={`/chat/${circle.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <AvatarCircle name={other?.name || "Friend"} photoUrl={other?.photo_url} />
-                      <div className="min-w-0">
-                        <p className="truncate font-title text-[15px] font-bold leading-tight text-ink">
-                          {other?.name || "Friend"}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-muted">
-                          {languageLabel(other?.language, lang)}
-                          {other?.joined_at ? ` · ${relativeShortDate(other.joined_at)}` : ""}
-                        </p>
+                    <AvatarCircle
+                      name={other?.name || "Friend"}
+                      photoUrl={other?.photo_url}
+                    />
+                    <div className="min-w-0 flex-1 leading-[1.45]">
+                      <div className="truncate font-semibold text-[#1F1A1D]">
+                        {other?.name || "Friend"}
+                      </div>
+                      <div className="truncate text-[13px] text-[#554D52]">
+                        {languageLabel(other?.language, lang)}
+                        {other?.joined_at ? ` · ${relativeShortDate(other.joined_at)}` : ""}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {telHref ? (
-                        <a
-                          href={telHref}
-                          aria-label={`${t.call} ${other?.name || "Friend"}`}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-green-soft text-green hover:opacity-85"
-                        >
-                          <PhoneIcon className="h-4 w-4" />
-                        </a>
-                      ) : null}
-                      <Link
-                        href={`/chat/${circle.id}`}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[12px] bg-plum px-3.5 text-xs font-bold text-white hover:bg-plum-hover"
-                      >
-                        <MessageIcon className="h-3.5 w-3.5" />
-                        <span>{t.chat}</span>
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {panel === "friend" ? (
-            <form onSubmit={handleAddFriend} className="pitaara-card space-y-3 p-5">
-              <label htmlFor="add-friend-user" className="block text-[13px] font-bold text-ink">
-                {t.inviteByUsername}
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[15px] font-semibold text-subtle">
-                  @
-                </span>
-                <input
-                  id="add-friend-user"
-                  type="text"
-                  required
-                  value={friendUsername}
-                  onChange={(e) => setFriendUsername(e.target.value.toLowerCase())}
-                  placeholder="dadi_ji"
-                  className="pitaara-input h-12 w-full pr-4 pl-8 text-[15px]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <BigButton variant="secondary" onClick={() => setPanel("none")}>
-                  {t.cancel}
-                </BigButton>
-                <BigButton type="submit" disabled={submitting}>
-                  {submitting ? t.saving : t.chat}
-                </BigButton>
-              </div>
-            </form>
-          ) : (
-            <BigButton variant="primary" onClick={() => setPanel("friend")}>
-              <PlusIcon className="h-4 w-4" />
-              <span>{t.addFriend.replace(/^\+\s*/, "")}</span>
-            </BigButton>
-          )}
-        </div>
+                  </Link>
+                  {telHref ? (
+                    <a
+                      href={telHref}
+                      aria-label={`Call ${other?.name || "Friend"}`}
+                      className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
+                    >
+                      <PhoneIcon className="h-[18px] w-[18px]" />
+                    </a>
+                  ) : (
+                    <Link
+                      href={`/chat/${circle.id}`}
+                      aria-label={`Chat with ${other?.name || "Friend"}`}
+                      className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
+                    >
+                      <PhoneIcon className="h-[18px] w-[18px]" />
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-1 flex-col gap-4">
           {joinedGroups.length === 0 ? (
-            <div className="pitaara-card px-5 py-8 text-center">
-              <p className="text-sm text-muted">{t.noGroupsYet}</p>
+            <div className="pitaara-card px-4 py-8 text-center">
+              <p className="text-[14px] text-[#554D52]">{t.noGroupsYet}</p>
             </div>
           ) : (
-            <div className="pitaara-card divide-y divide-line overflow-hidden">
-              {joinedGroups.map((group) => (
+            <div className="pitaara-card overflow-hidden">
+              {joinedGroups.map((group, idx) => (
                 <Link
                   key={group.id}
                   href={`/chat/${group.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-bg"
+                  className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                    idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                  }`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <AvatarCircle name={group.name || group.type} />
-                    <div className="min-w-0">
-                      <p className="truncate font-title text-[15px] font-bold leading-tight text-ink">
-                        {group.name || group.type}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
-                        <span>
-                          {group.members.length}{" "}
-                          {group.members.length === 1 ? "person" : "people"}
-                        </span>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <ClockIcon className="h-3 w-3" />
-                          {formatRecapShort(group.recap_day, group.recap_time)}
-                        </span>
-                      </p>
+                  <AvatarCircle name={group.name || group.type} />
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <div className="truncate font-semibold text-[#1F1A1D]">
+                      {group.name || group.type}
+                    </div>
+                    <div className="truncate text-[13px] text-[#554D52]">
+                      {group.members.length}{" "}
+                      {group.members.length === 1 ? "person" : "people"} · opens{" "}
+                      {formatRecapShort(group.recap_day, group.recap_time)}
                     </div>
                   </div>
-                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-subtle" />
+                  <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+                    ›
+                  </span>
                 </Link>
               ))}
             </div>
           )}
 
-          {panel === "join" ? (
-            <form onSubmit={handleJoinCode} className="pitaara-card space-y-3 p-5">
-              <label htmlFor="join-code-input" className="block text-[13px] font-bold text-ink">
-                {t.joinInvite}
+          <div className="flex-1" />
+
+          {showJoin ? (
+            <form onSubmit={handleJoinCode} className="pitaara-card flex flex-col gap-3 p-4">
+              <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+                Invite link or code
+                <input
+                  type="text"
+                  required
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="ABCD2345 or invite URL"
+                  className="pitaara-input h-[50px] px-[14px]"
+                />
               </label>
-              <input
-                id="join-code-input"
-                type="text"
-                required
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
-                placeholder="ABCD2345 or invite URL"
-                className="pitaara-input h-12 w-full px-4 text-[15px]"
-              />
               <div className="grid grid-cols-2 gap-2.5">
-                <BigButton variant="secondary" onClick={() => setPanel("none")}>
-                  {t.cancel}
+                <BigButton variant="secondary" onClick={() => setShowJoin(false)}>
+                  Cancel
                 </BigButton>
                 <BigButton type="submit" disabled={submitting}>
-                  {submitting ? t.loading : t.open}
+                  {submitting ? "Joining…" : "Join"}
                 </BigButton>
               </div>
             </form>
           ) : (
-            <div className="space-y-2.5">
+            <div className="flex flex-col gap-[10px]">
               <Link href="/people/create-group" className="block">
-                <BigButton variant="primary">
-                  <PlusIcon className="h-4 w-4" />
-                  <span>{t.createGroup.replace(/^\+\s*/, "")}</span>
-                </BigButton>
+                <BigButton variant="primary">Create a group</BigButton>
               </Link>
-              <BigButton variant="secondary" onClick={() => setPanel("join")}>
-                {t.joinInvite}
+              <BigButton variant="secondary" onClick={() => setShowJoin(true)}>
+                Join with invite link
               </BigButton>
             </div>
           )}

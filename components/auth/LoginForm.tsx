@@ -5,10 +5,16 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { BigButton } from "@/components/BigButton";
 import { Message } from "@/components/Message";
+import { PitaaraLogoMark } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "@/lib/auth/errors";
 
+/**
+ * Exact Login screen from pitaara-ui_(1).html:
+ * 150x154 framed logo, Welcome back heading, Google button, Email, Password,
+ * chunky Log in button, Forgot password? ghost, bottom Create an account white button.
+ */
 export function LoginForm({
   initialMode = "login",
   initialError,
@@ -90,114 +96,32 @@ export function LoginForm({
   }
 
   return (
-    <div className="space-y-4">
-      {error ? <Message tone="error">{error}</Message> : null}
-      {info ? <Message tone="success">{info}</Message> : null}
-
-      <div className="pitaara-card space-y-5 p-5">
-        <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface-muted p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-              setInfo(null);
-            }}
-            className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold capitalize transition-colors ${
-              mode === "login" ? "bg-surface text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.login}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("signup");
-              setError(null);
-              setInfo(null);
-            }}
-            className={`min-h-[42px] cursor-pointer rounded-[12px] text-sm font-bold capitalize transition-colors ${
-              mode === "signup" ? "bg-surface text-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.signUp}
-          </button>
+    <div className="flex min-h-dvh flex-col">
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-[18px] pt-4 pb-3">
+        <div className="flex justify-center">
+          <PitaaraLogoMark size="login" framed />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="auth-email" className="block text-[13px] font-bold text-ink">
-              {t.email}
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@example.com"
-              className="pitaara-input h-12 w-full px-4 text-[15px]"
-            />
-          </div>
+        <div className="text-center">
+          <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
+            {mode === "signup" ? "Create your account" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
+            {mode === "signup"
+              ? "Sign up to hear your family’s week"
+              : "Log in to see what your family shared"}
+          </p>
+        </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="auth-password" className="block text-[13px] font-bold text-ink">
-                {t.password}
-              </label>
-              {mode === "login" ? (
-                <Link
-                  href="/forgot-password"
-                  className="text-xs font-semibold text-plum hover:underline underline-offset-4"
-                >
-                  {t.forgotPassword}
-                </Link>
-              ) : null}
-            </div>
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              required
-              minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder={
-                mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "••••••••"
-              }
-              className="pitaara-input h-12 w-full px-4 text-[15px]"
-            />
-          </div>
+        {error ? <Message tone="error">{error}</Message> : null}
+        {info ? <Message tone="success">{info}</Message> : null}
 
-          <BigButton
-            type="submit"
-            variant="primary"
-            disabled={loading || googleLoading}
-            className="capitalize"
-          >
-            {loading
-              ? mode === "signup"
-                ? t.creatingAccount
-                : t.loggingIn
-              : mode === "signup"
-              ? t.signUp
-              : t.login}
-          </BigButton>
-
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-line" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-subtle">
-              {t.or}
-            </span>
-            <span className="h-px flex-1 bg-line" />
-          </div>
-
+        <form onSubmit={handleSubmit} className="flex flex-col gap-[12px]">
           <button
             type="button"
             disabled={loading || googleLoading}
             onClick={handleGoogleLogin}
-            className="flex h-[50px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-[17px] border border-line-strong bg-surface px-4 text-[14.5px] font-bold text-ink transition-colors hover:bg-surface-muted disabled:opacity-55"
+            className="flex min-h-[52px] flex-none cursor-pointer items-center justify-center gap-2.5 rounded-[14px] border border-[#F1E6D6] bg-white px-5 text-[15px] font-semibold text-[#1F1A1D] disabled:opacity-55"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
               <path
@@ -217,23 +141,70 @@ export function LoginForm({
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53Z"
               />
             </svg>
-            {googleLoading
-              ? t.loading
-              : mode === "signup"
-              ? t.signUpWithGoogle
-              : t.loginWithGoogle}
+            {googleLoading ? t.loading : "Continue with Google"}
           </button>
-        </form>
-      </div>
 
-      <p className="text-center">
-        <Link
-          href="/?replay=1"
-          className="text-xs font-semibold text-muted underline underline-offset-4 hover:text-ink"
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            {t.email}
+            <input
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              className="pitaara-input h-[50px] px-[14px]"
+            />
+          </label>
+
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
+            {t.password}
+            <input
+              type="password"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              required
+              minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={
+                mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "••••••••"
+              }
+              className="pitaara-input h-[50px] px-[14px]"
+            />
+          </label>
+
+          <BigButton type="submit" variant="primary" disabled={loading || googleLoading}>
+            {loading
+              ? mode === "signup"
+                ? t.creatingAccount
+                : t.loggingIn
+              : mode === "signup"
+              ? "Create account"
+              : "Log in"}
+          </BigButton>
+
+          {mode === "login" ? (
+            <Link href="/forgot-password" className="block">
+              <BigButton variant="ghost" className="text-[#1F1A1D]">
+                Forgot password?
+              </BigButton>
+            </Link>
+          ) : null}
+        </form>
+      </main>
+
+      <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <BigButton
+          variant="secondary"
+          onClick={() => {
+            setMode(mode === "login" ? "signup" : "login");
+            setError(null);
+            setInfo(null);
+          }}
         >
-          Watch opening animation
-        </Link>
-      </p>
+          {mode === "login" ? "Create an account" : "Back to log in"}
+        </BigButton>
+      </div>
     </div>
   );
 }

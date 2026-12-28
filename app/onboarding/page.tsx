@@ -5,7 +5,7 @@ import { safeNextPath } from "@/lib/auth/errors";
 import { getProfileByAuthId, requirePageAuth } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
-  title: "Profile setup",
+  title: "Your profile",
 };
 
 export default async function OnboardingPage({
@@ -29,9 +29,5 @@ export default async function OnboardingPage({
       ? user.user_metadata.name
       : "";
 
-  return (
-    <main className="flex min-h-[calc(100dvh-5rem)] flex-col justify-center py-4">
-      <OnboardingForm defaultName={defaultName} nextPath={nextPath} />
-    </main>
-  );
+  return <OnboardingForm defaultName={defaultName} nextPath={nextPath} />;
 }

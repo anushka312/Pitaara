@@ -3,17 +3,25 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
-import { ChevronRightIcon, MicIcon, PlayIcon } from "@/components/Icons";
+import { PhoneIcon, PlayIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { Parchi, type ParchiKind } from "@/components/Parchi";
 import { AvatarCircle } from "@/components/PitaaraArt";
 import { RecordModal } from "@/components/record/RecordModal";
+import { SectionHeader } from "@/components/SectionHeader";
 import { useI18n } from "@/components/I18nProvider";
-import { deriveShortTeaserTitle, formatRecapShort } from "@/lib/format";
+import {
+  deriveShortTeaserTitle,
+  formatRecapShort,
+  languageLabel,
+  sanitizeTelHref,
+} from "@/lib/format";
 
 interface CircleMember {
   user_id: string;
   name: string;
+  language?: string;
+  phone?: string | null;
   photo_url?: string | null;
 }
 
@@ -58,8 +66,13 @@ interface RecapGroup {
   }>;
 }
 
-const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
-
+/**
+ * Exact Main / Home screen from pitaara-ui_(1).html:
+ * - Header: Good evening + name + 44px avatar
+ * - Dotted orange gradient hero card with 3 tilted Kalam parchis + marigold "Drop your parchi" button
+ * - "Sent to you now" + "See all" white card with #FFEBD9 play circles
+ * - "Haven’t talked lately" white card with green Call circles
+ */
 export function HomeFeedClient({
   userName,
   myUserId,
@@ -124,13 +137,10 @@ export function HomeFeedClient({
     ? circles.find((c) => c.id === featuredRecap.id) ?? null
     : null;
 
-  const groupCircles = circles.filter((c) => c.type !== "direct");
   const totalWaiting = recapCircles.reduce((sum, c) => sum + c.waiting_count, 0);
   const firstName = userName?.trim().split(/\s+/)[0] || userName;
 
-  // Build up to 3 honest teaser parchis:
-  // - If sealed waiting moments exist, NEVER leak content — show member/sealed teaser only.
-  // - Otherwise, if an opened box exists, show released sender + kind + short title.
+  // Honest parchi teasers: NEVER leak unreleased content when sealed.
   const teaserParchis = useMemo(() => {
     if (totalWaiting > 0) {
       const members = featuredCircle?.members ?? [];
@@ -140,7 +150,7 @@ export function HomeFeedClient({
         return {
           key: `sealed-${idx}`,
           senderName: memberName,
-          title: lang === "hi" ? "रविवार तक बंद" : "Sealed slip",
+          title: lang === "hi" ? "रविवार को" : "Sealed",
           kind: "sealed" as ParchiKind,
         };
       });
@@ -164,30 +174,22 @@ export function HomeFeedClient({
     });
   }, [featuredCircle, lang, recapGroups, totalWaiting]);
 
-  // Compute real Mon–Sun activity counts for the past 7 days
-  const weekBars = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0, 0];
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const cutoff = startOfToday.getTime() - 6 * 86400000;
-
-    for (const post of posts) {
-      if (!post.created_at) continue;
-      const d = new Date(post.created_at);
-      if (d.getTime() < cutoff) continue;
-      const mondayIndex = (d.getDay() + 6) % 7;
-      counts[mondayIndex] += 1;
-    }
-
-    const max = Math.max(1, ...counts);
-    const todayIdx = (now.getDay() + 6) % 7;
-    return counts.map((count, idx) => ({
-      label: DAY_LABELS[idx],
-      count,
-      heightPct: count === 0 ? 12 : Math.max(24, Math.round((count / max) * 100)),
-      isToday: idx === todayIdx,
-    }));
-  }, [posts]);
+  // Direct friends to nudge in "Haven't talked lately"
+  const catchUpFriends = useMemo(() => {
+    return circles
+      .filter((c) => c.type === "direct")
+      .map((c) => {
+        const other = c.members.find((m) => m.user_id !== myUserId) ?? c.members[0];
+        return {
+          circleId: c.id,
+          name: other?.name ?? "Friend",
+          photoUrl: other?.photo_url ?? null,
+          phone: other?.phone ?? null,
+          langLabel: languageLabel(other?.language, lang),
+        };
+      })
+      .slice(0, 3);
+  }, [circles, lang, myUserId]);
 
   const greetingText = useMemo(() => {
     if (lang === "hi") return t.namaste;
@@ -198,59 +200,45 @@ export function HomeFeedClient({
   }, [lang, t.namaste]);
 
   return (
-    <div className="space-y-6 animate-pitaara-slide-in">
-      {/* Header */}
-      <header className="flex items-center justify-between gap-3 pt-1">
+    <div className="flex flex-col gap-[14px]">
+      <header className="flex h-[76px] flex-none items-center justify-between">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-muted">{greetingText}</p>
-          <h1 className="truncate font-title text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink">
+          <div className="text-[13px] text-[#554D52]">{greetingText}</div>
+          <h1 className="m-0 truncate text-[24px] font-extrabold text-[#1F1A1D]">
             {firstName}
           </h1>
         </div>
-        <Link
-          href="/settings"
-          aria-label={t.navSettings}
-          className="shrink-0 rounded-full transition-transform active:scale-95"
-        >
+        <Link href="/settings" aria-label={t.navSettings} className="shrink-0">
           <AvatarCircle name={userName} size="md" />
         </Link>
       </header>
 
       {error ? <Message tone="error">{error}</Message> : null}
 
-      {/* Hero Weekly Box Card — flat plum, tilted parchi teasers, one main action */}
-      <section className="space-y-4 rounded-[20px] bg-plum p-5 text-white">
+      {/* Hero card matching #Main section exactly */}
+      <section className="pitaara-hero-card flex flex-none flex-col gap-[10px] p-4">
         <Link
           href={featuredRecap ? `/recap?circle_id=${featuredRecap.id}` : "/recap"}
           className="block"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-[12.5px] font-medium text-cream">
-                {featuredRecap
-                  ? `${featuredRecap.name || featuredRecap.type} · ${t
-                      .opensLabel(
-                        formatRecapShort(
-                          featuredRecap.recap_day,
-                          featuredRecap.recap_time
-                        )
-                      )
-                      .toLowerCase()}`
-                  : t.thisWeeksPitaara}
-              </p>
-              <h2 className="mt-1 font-title text-[28px] font-bold leading-[1.12] tracking-[-0.025em] text-white">
-                {totalWaiting > 0
-                  ? `${totalWaiting} ${totalWaiting === 1 ? "moment" : "moments"} waiting`
-                  : recapGroups.length > 0
-                  ? `${recapGroups.length} ${recapGroups.length === 1 ? "person" : "people"} shared`
-                  : t.noWaitingMoments}
-              </h2>
-            </div>
-            <ChevronRightIcon className="mt-1 h-5 w-5 shrink-0 text-white/80" />
+          <div className="text-[12px] text-[#FFE6CF]">
+            {featuredRecap
+              ? `${featuredRecap.name || featuredRecap.type} · opens ${formatRecapShort(
+                  featuredRecap.recap_day,
+                  featuredRecap.recap_time
+                )}`
+              : t.thisWeeksPitaara}
+          </div>
+          <div className="d text-[28px] font-extrabold leading-tight text-white">
+            {totalWaiting > 0
+              ? `${totalWaiting} ${totalWaiting === 1 ? "moment" : "moments"} waiting`
+              : recapGroups.length > 0
+              ? `${recapGroups.length} ${recapGroups.length === 1 ? "parchi" : "parchis"} ready`
+              : t.noWaitingMoments}
           </div>
 
           {teaserParchis.length > 0 ? (
-            <div className="mt-5 flex items-stretch justify-center gap-2 py-1">
+            <div className="flex flex-none justify-center gap-[4px] py-[10px]">
               {teaserParchis.map((p, idx) => (
                 <Parchi
                   key={p.key}
@@ -258,15 +246,12 @@ export function HomeFeedClient({
                   title={p.title}
                   kind={p.kind}
                   index={idx}
-                  size="sm"
                 />
               ))}
             </div>
           ) : (
-            <div className="mt-5 flex items-center justify-center rounded-[16px] bg-dark px-4 py-5 text-center">
-              <p className="text-xs font-medium text-dark-muted">
-                {t.noWaitingMoments}
-              </p>
+            <div className="my-2 rounded-[14px] bg-black/15 px-3 py-4 text-center text-[13px] font-medium text-[#FFE6CF]">
+              {t.noWaitingMoments}
             </div>
           )}
         </Link>
@@ -274,177 +259,164 @@ export function HomeFeedClient({
         <button
           type="button"
           onClick={() => setRecordOpen(true)}
-          className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17px] bg-marigold text-[15px] font-bold text-ink transition-opacity hover:opacity-92 active:scale-[0.98]"
+          className="h-[46px] w-full cursor-pointer rounded-[14px] border-0 bg-[#FFC22E] text-[15px] font-bold text-[#2A0B1E]"
         >
-          <MicIcon className="h-[18px] w-[18px] stroke-[2]" />
-          <span>{lang === "hi" ? "अपनी पर्ची डालें" : "Drop your parchi"}</span>
+          {lang === "hi" ? "अपनी पर्ची डालें" : "Drop your parchi"}
         </button>
       </section>
 
-      {/* This week bars — subtle growing motion driven by real posts */}
-      <section className="pitaara-card space-y-3 p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-title text-[16px] font-bold tracking-[-0.015em] text-ink">
-            {lang === "hi" ? "इस हफ़्ते की यादें" : "This week"}
-          </h2>
-          <span className="text-xs font-medium text-muted">
-            {posts.length} {posts.length === 1 ? "moment" : "moments"}
-          </span>
-        </div>
-        <div className="grid h-[76px] grid-cols-7 items-end gap-2 pt-2">
-          {weekBars.map((bar, idx) => (
-            <div key={idx} className="flex h-full flex-col items-center justify-end gap-1.5">
-              <div className="flex h-[52px] w-full items-end justify-center">
-                <span
-                  aria-label={`${bar.label}: ${bar.count}`}
-                  className={`animate-pitaara-bar-grow block w-full max-w-[26px] rounded-[7px] ${
-                    bar.count > 0
-                      ? bar.isToday
-                        ? "bg-plum"
-                        : "bg-peach"
-                      : "bg-surface-muted"
-                  }`}
-                  style={{
-                    height: `${bar.heightPct}%`,
-                    animationDelay: `${idx * 45}ms`,
-                  }}
-                />
+      {/* Sent to you now */}
+      <SectionHeader
+        title="Sent to you now"
+        action={
+          <Link href="/people" className="text-[#B8430A]">
+            See all
+          </Link>
+        }
+      />
+
+      {loading ? (
+        <div className="pitaara-card overflow-hidden">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className={`flex min-h-[68px] animate-pulse items-center gap-3 px-[14px] ${
+                i > 0 ? "border-t border-[#F1E6D6]" : ""
+              }`}
+            >
+              <div className="h-[44px] w-[44px] rounded-full bg-[#F3EEE9]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-24 rounded bg-[#F3EEE9]" />
+                <div className="h-3 w-40 rounded bg-[#F3EEE9]" />
               </div>
-              <span
-                className={`text-[11px] leading-none ${
-                  bar.isToday ? "font-bold text-plum" : "font-medium text-muted"
-                }`}
-              >
-                {bar.label}
-              </span>
             </div>
           ))}
         </div>
-      </section>
-
-      {/* Recent Chats */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="font-title text-[18px] font-bold tracking-[-0.02em] text-ink">
-            {t.chats}
-          </h2>
-          <Link
-            href="/people"
-            className="text-xs font-semibold text-plum hover:underline underline-offset-4"
-          >
-            {lang === "hi" ? "सभी" : "See all"}
-          </Link>
+      ) : posts.length === 0 ? (
+        <div className="pitaara-card px-4 py-6 text-center text-[14px] text-[#554D52]">
+          {t.noChatsYet}
         </div>
-
-        {loading ? (
-          <div className="pitaara-card divide-y divide-line overflow-hidden">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex animate-pulse items-center gap-3 px-4 py-3.5">
-                <div className="h-11 w-11 shrink-0 rounded-full bg-surface-muted" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3.5 w-24 rounded bg-surface-muted" />
-                  <div className="h-3 w-40 rounded bg-surface-muted" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : posts.length === 0 ? (
-          <div className="pitaara-card px-5 py-7 text-center">
-            <p className="text-sm font-medium text-muted">{t.noChatsYet}</p>
-          </div>
-        ) : (
-          <div className="pitaara-card divide-y divide-line overflow-hidden">
-            {posts.slice(0, 5).map((post) => {
-              const displayName =
-                post.sender?.id === myUserId
-                  ? "You"
-                  : post.sender?.name ?? "Member";
-              return (
-                <div
-                  key={post.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
+      ) : (
+        <div className="pitaara-card overflow-hidden">
+          {posts.slice(0, 3).map((post, idx) => {
+            const displayName =
+              post.sender?.id === myUserId ? "You" : post.sender?.name ?? "Member";
+            return (
+              <div
+                key={post.id}
+                className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                  idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                }`}
+              >
+                <Link
+                  href={`/chat/${post.circle_id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
                 >
+                  <AvatarCircle
+                    name={displayName}
+                    photoUrl={post.sender?.photo_url}
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <div className="truncate font-semibold text-[#1F1A1D]">
+                      {displayName}
+                    </div>
+                    <div className="truncate text-[13px] text-[#554D52]">
+                      {post.original_text || "Voice moment"}
+                    </div>
+                  </div>
+                </Link>
+                {post.audio_url ? (
+                  <AudioPlayer
+                    src={post.audio_url}
+                    variant="iconOnly"
+                    tone="soft"
+                    label={displayName}
+                  />
+                ) : (
                   <Link
                     href={`/chat/${post.circle_id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3"
+                    aria-label={`Open ${displayName}`}
+                    className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#FFEBD9] bg-[#FFEBD9] text-[#B8430A]"
                   >
-                    <AvatarCircle
-                      name={displayName}
-                      photoUrl={post.sender?.photo_url}
-                      size="md"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-title text-[15px] font-bold leading-snug text-ink">
-                        {displayName}
-                      </p>
-                      <p className="truncate text-[13px] text-muted">
-                        {post.original_text || "Voice moment"}
-                      </p>
-                    </div>
+                    <PlayIcon className="ml-0.5 h-[16px] w-[16px]" />
                   </Link>
-                  {post.audio_url ? (
-                    <AudioPlayer src={post.audio_url} variant="iconOnly" />
-                  ) : (
-                    <Link
-                      href={`/chat/${post.circle_id}`}
-                      aria-label="Open chat"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-bg text-ink transition-colors hover:border-line-strong"
-                    >
-                      <PlayIcon className="ml-0.5 h-3.5 w-3.5" />
-                    </Link>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Groups */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="font-title text-[18px] font-bold tracking-[-0.02em] text-ink">
-            {t.groups}
-          </h2>
-          <Link
-            href="/people?tab=groups"
-            className="text-xs font-semibold text-plum hover:underline underline-offset-4"
-          >
-            {lang === "hi" ? "प्रबंधन" : "Manage"}
-          </Link>
+                )}
+              </div>
+            );
+          })}
         </div>
+      )}
 
-        {groupCircles.length === 0 ? (
+      {/* Haven't talked lately */}
+      <SectionHeader title="Haven’t talked lately" />
+
+      <div className="pitaara-card overflow-hidden">
+        {catchUpFriends.length === 0 ? (
           <Link
-            href="/people?tab=groups"
-            className="pitaara-card-interactive flex items-center justify-between gap-3 px-4 py-4"
+            href="/add-friend"
+            className="flex min-h-[68px] items-center gap-3 px-[14px]"
           >
-            <p className="text-sm font-medium text-muted">{t.noGroupsYet}</p>
-            <ChevronRightIcon className="h-4 w-4 shrink-0 text-subtle" />
+            <div className="flex-1 leading-[1.45]">
+              <div className="font-semibold text-[#1F1A1D]">Add a person</div>
+              <div className="text-[13px] text-[#554D52]">
+                Start a chat with family or friends
+              </div>
+            </div>
+            <span aria-hidden="true" className="text-[20px] text-[#9A9195]">
+              ›
+            </span>
           </Link>
         ) : (
-          <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1">
-            {groupCircles.map((group) => (
-              <Link
-                key={group.id}
-                href={`/chat/${group.id}`}
-                className="pitaara-card-interactive flex min-w-[144px] snap-start shrink-0 flex-col items-start gap-3 p-4"
+          catchUpFriends.map((friend, idx) => {
+            const telHref = sanitizeTelHref(friend.phone);
+            return (
+              <div
+                key={friend.circleId}
+                className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                  idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                }`}
               >
-                <AvatarCircle name={group.name || group.type} size="sm" />
-                <div className="w-full space-y-0.5">
-                  <p className="truncate font-title text-[15px] font-bold leading-tight text-ink">
-                    {group.name || group.type}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {group.members.length}{" "}
-                    {group.members.length === 1 ? "person" : "people"}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
+                <Link
+                  href={`/chat/${friend.circleId}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <AvatarCircle
+                    name={friend.name}
+                    photoUrl={friend.photoUrl}
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1 leading-[1.45]">
+                    <div className="truncate font-semibold text-[#1F1A1D]">
+                      {friend.name}
+                    </div>
+                    <div className="truncate text-[13px] text-[#554D52]">
+                      {friend.langLabel}
+                    </div>
+                  </div>
+                </Link>
+                {telHref ? (
+                  <a
+                    href={telHref}
+                    aria-label={`Call ${friend.name}`}
+                    className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
+                  >
+                    <PhoneIcon className="h-[18px] w-[18px]" />
+                  </a>
+                ) : (
+                  <Link
+                    href={`/chat/${friend.circleId}`}
+                    aria-label={`Message ${friend.name}`}
+                    className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#E6F2D5] bg-[#E6F2D5] text-[#2F6B1F]"
+                  >
+                    <PhoneIcon className="h-[18px] w-[18px]" />
+                  </Link>
+                )}
+              </div>
+            );
+          })
         )}
-      </section>
+      </div>
 
       <RecordModal
         open={recordOpen}

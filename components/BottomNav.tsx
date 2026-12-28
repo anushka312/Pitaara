@@ -37,60 +37,51 @@ export function BottomNav({
   return (
     <>
       <nav
-        aria-label="Primary navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 mx-auto max-w-[390px] border-t border-line bg-surface"
+        aria-label="Main"
+        className="fixed right-0 bottom-0 left-0 z-30 mx-auto flex h-[80px] max-w-[390px] items-center justify-around border-t border-[#F1E6D6] bg-white pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-5 items-center px-1.5 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {leftTabs.map(({ href, label, Icon }) => {
-            const active = isActive(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-1 transition-colors ${
-                  active ? "text-plum" : "text-muted hover:text-ink"
-                }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? "stroke-[2.2]" : "stroke-[1.8]"}`} />
-                <span className={`truncate text-[11px] leading-tight ${active ? "font-bold" : "font-medium"}`}>
-                  {label}
-                </span>
-              </Link>
-            );
-          })}
-
-          {/* Rounded-square mic action button */}
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => setRecordOpen(true)}
-              aria-label={t.recordTitle}
-              className="flex h-[50px] w-[50px] cursor-pointer items-center justify-center rounded-[16px] bg-plum text-white transition-transform active:scale-95 hover:bg-plum-hover"
+        {leftTabs.map(({ href, label, Icon }) => {
+          const active = isActive(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-[52px] w-[64px] flex-col items-center justify-center gap-[2px] rounded-[16px] text-[11px] font-semibold transition-colors ${
+                active ? "bg-[#FFE6CF] text-[#B8430A]" : "bg-transparent text-[#554D52]"
+              }`}
             >
-              <MicIcon className="h-[22px] w-[22px] stroke-[2]" />
-            </button>
-          </div>
+              <Icon className="h-[22px] w-[22px]" />
+              <span className="truncate leading-none">{label}</span>
+            </Link>
+          );
+        })}
 
-          {rightTabs.map(({ href, label, Icon }) => {
-            const active = isActive(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-1 transition-colors ${
-                  active ? "text-plum" : "text-muted hover:text-ink"
-                }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? "stroke-[2.2]" : "stroke-[1.8]"}`} />
-                <span className={`truncate text-[11px] leading-tight ${active ? "font-bold" : "font-medium"}`}>
-                  {label}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={() => setRecordOpen(true)}
+          aria-label="Record a moment"
+          className="pitaara-nav-mic flex h-[64px] w-[64px] flex-none cursor-pointer items-center justify-center rounded-full text-white"
+        >
+          <MicIcon className="h-[26px] w-[26px]" />
+        </button>
+
+        {rightTabs.map(({ href, label, Icon }) => {
+          const active = isActive(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-[52px] w-[64px] flex-col items-center justify-center gap-[2px] rounded-[16px] text-[11px] font-semibold transition-colors ${
+                active ? "bg-[#FFE6CF] text-[#B8430A]" : "bg-transparent text-[#554D52]"
+              }`}
+            >
+              <Icon className="h-[22px] w-[22px]" />
+              <span className="truncate leading-none">{label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       <RecordModal

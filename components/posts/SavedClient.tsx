@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AudioPlayer } from "@/components/AudioPlayer";
-import { BookmarkIcon, ChevronLeftIcon } from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 import { AvatarCircle } from "@/components/PitaaraArt";
+import { SegmentedToggle } from "@/components/SegmentedToggle";
 import { useI18n } from "@/components/I18nProvider";
+import { deriveShortTeaserTitle } from "@/lib/format";
 
 interface SavedPost {
   id: string;
@@ -18,9 +20,17 @@ interface SavedPost {
   circle: { id: string; name: string | null; type: string } | null;
 }
 
+/**
+ * Exact Saved moments screen from pitaara-ui_(1).html:
+ * - Header: 44px Back circle + Saved moments
+ * - Segmented toggle: All | Photos | Voice (#FBE3D6 / #351503)
+ * - 2-col photo grid (h 160px, radius 18px, #E7DFD6)
+ * - Divided white card with 44px avatars and #FFEBD9 play circles
+ */
 export function SavedClient() {
   const { t } = useI18n();
   const [saves, setSaves] = useState<SavedPost[]>([]);
+  const [filter, setFilter] = useState<"all" | "photos" | "voice">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,87 +63,122 @@ export function SavedClient() {
     }
   }
 
+  const photoSaves = useMemo(() => saves.filter((s) => Boolean(s.photo_url)), [saves]);
+  const listSaves = useMemo(() => {
+    if (filter === "photos") return photoSaves;
+    if (filter === "voice") return saves.filter((s) => Boolean(s.audio_url));
+    return saves;
+  }, [filter, photoSaves, saves]);
+
   return (
-    <div className="space-y-5 animate-pitaara-slide-in">
-      <header className="flex items-center gap-3 pt-1">
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
         <Link
           href="/settings"
-          aria-label={t.back}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-line-strong"
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-white text-[#1F1A1D]"
         >
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
-        <div>
-          <h1 className="font-title text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
-            {t.savedMoments}
-          </h1>
-          <p className="text-[13px] text-muted">Everything you kept</p>
-        </div>
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          Saved moments
+        </h1>
       </header>
 
-      {error ? <Message tone="error">{error}</Message> : null}
+      <main className="flex min-h-0 flex-1 flex-col gap-[14px] pt-1 pb-6">
+        <SegmentedToggle
+          ariaLabel="Filter saved moments"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "photos", label: "Photos" },
+            { value: "voice", label: "Voice" },
+          ]}
+        />
 
-      {loading ? (
-        <p className="py-12 text-center text-sm text-muted">{t.loading}</p>
-      ) : saves.length === 0 ? (
-        <div className="pitaara-card px-6 py-10 text-center">
-          <p className="text-sm text-muted">{t.noSavedYet}</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {saves.map((post) => (
-            <article key={post.id} className="pitaara-card space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <AvatarCircle name={post.sender?.name ?? "Member"} size="sm" />
-                  <div className="min-w-0">
-                    <p className="truncate font-title text-[15px] font-bold leading-tight text-ink">
-                      {post.sender?.name ?? "Member"}
-                    </p>
-                    {post.circle ? (
-                      <Link
-                        href={`/chat/${post.circle.id}`}
-                        className="text-xs font-medium text-plum hover:underline"
-                      >
-                        {post.circle.name || post.circle.type}
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void removeSave(post.id)}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-[10px] bg-marigold px-2.5 text-xs font-bold text-ink"
-                >
-                  <BookmarkIcon filled className="h-3 w-3" />
-                  <span>{t.saved}</span>
-                </button>
+        {error ? <Message tone="error">{error}</Message> : null}
+
+        {loading ? (
+          <p className="py-12 text-center text-[14px] text-[#554D52]">{t.loading}</p>
+        ) : listSaves.length === 0 ? (
+          <div className="pitaara-card px-5 py-10 text-center text-[14px] text-[#554D52]">
+            {t.noSavedYet}
+          </div>
+        ) : (
+          <>
+            {filter !== "voice" && photoSaves.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {photoSaves.slice(0, filter === "photos" ? 12 : 2).map((post) => (
+                  <Link
+                    key={`grid-${post.id}`}
+                    href={`/chat/${post.circle_id}`}
+                    className="flex h-[160px] flex-none items-center justify-center overflow-hidden rounded-[18px] bg-[#E7DFD6]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={post.photo_url!}
+                      alt={post.original_text || "Saved photo"}
+                      className="h-full w-full object-cover"
+                    />
+                  </Link>
+                ))}
               </div>
+            ) : null}
 
-              {post.photo_url ? (
-                <div className="overflow-hidden rounded-[14px] border border-line bg-sand">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={post.photo_url}
-                    alt={post.original_text || "Saved photo"}
-                    className="max-h-60 w-full object-cover"
-                  />
-                </div>
-              ) : null}
+            <div className="pitaara-card overflow-hidden">
+              {listSaves.map((post, idx) => {
+                const name = post.sender?.name ?? "Member";
+                const subtitle = deriveShortTeaserTitle(
+                  post.original_text,
+                  post.audio_url ? "voice" : "text",
+                  Boolean(post.photo_url)
+                );
+                return (
+                  <div
+                    key={post.id}
+                    className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
+                      idx > 0 ? "border-t border-[#F1E6D6]" : ""
+                    }`}
+                  >
+                    <Link
+                      href={`/chat/${post.circle_id}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
+                      <AvatarCircle name={name} />
+                      <div className="min-w-0 flex-1 leading-[1.45]">
+                        <div className="truncate font-semibold text-[#1F1A1D]">
+                          {name}
+                        </div>
+                        <div className="truncate text-[13px] text-[#554D52]">
+                          {post.circle?.name ? `${subtitle} · ${post.circle.name}` : subtitle}
+                        </div>
+                      </div>
+                    </Link>
 
-              {post.audio_url ? (
-                <div className="rounded-[14px] bg-bg p-2.5">
-                  <AudioPlayer src={post.audio_url} variant="waveform" />
-                </div>
-              ) : null}
-
-              {post.original_text ? (
-                <p className="text-[15px] leading-relaxed text-ink">{post.original_text}</p>
-              ) : null}
-            </article>
-          ))}
-        </div>
-      )}
+                    {post.audio_url ? (
+                      <AudioPlayer
+                        src={post.audio_url}
+                        variant="iconOnly"
+                        tone="soft"
+                        label={name}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void removeSave(post.id)}
+                        className="cursor-pointer border-0 bg-transparent px-2 text-[12px] font-bold text-[#B8430A]"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 }

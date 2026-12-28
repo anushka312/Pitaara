@@ -6,6 +6,9 @@ import { BigButton } from "@/components/BigButton";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { Message } from "@/components/Message";
 
+/**
+ * Exact Forgot password screen from pitaara-ui_(1).html.
+ */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -39,57 +42,52 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="space-y-6 pt-2 animate-pitaara-slide-in">
-      <div className="space-y-4">
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-[72px] flex-none items-center gap-3">
         <Link
           href="/login"
-          aria-label="Back to login"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-line-strong"
+          aria-label="Back"
+          className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full border border-[#F1E6D6] bg-white text-[#1F1A1D]"
         >
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
-        <div className="space-y-1">
-          <h1 className="font-title text-[26px] font-bold tracking-[-0.025em] text-ink">
-            Forgot password
+        <h1 className="m-0 flex-1 text-[18px] font-extrabold text-[#1F1A1D]">
+          Reset password
+        </h1>
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-6 pb-8">
+        <div className="text-center">
+          <h1 className="m-0 text-[28px] font-extrabold leading-[1.25] text-[#1F1A1D]">
+            Forgot your password?
           </h1>
-          <p className="text-sm leading-relaxed text-muted">
-            Enter the email you signed up with and we&apos;ll send you a link to
-            choose a new password.
+          <p className="mt-2 text-[15px] leading-[1.5] text-[#1F1A1D]/72">
+            Enter your email and we’ll send a reset link.
           </p>
         </div>
-      </div>
 
-      <form onSubmit={handleSubmit} className="pitaara-card space-y-4 p-5">
-        {error ? <Message tone="error">{error}</Message> : null}
-        {notice ? <Message tone="success">{notice}</Message> : null}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          {error ? <Message tone="error">{error}</Message> : null}
+          {notice ? <Message tone="success">{notice}</Message> : null}
 
-        <div className="space-y-1.5">
-          <label htmlFor="forgot-email" className="block text-[13px] font-bold text-ink">
+          <label className="flex flex-col gap-[6px] text-[13px] font-semibold text-[#1F1A1D]">
             Email
+            <input
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              className="pitaara-input h-[50px] px-[14px]"
+            />
           </label>
-          <input
-            id="forgot-email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            className="pitaara-input h-12 w-full px-4 text-[15px]"
-          />
-        </div>
 
-        <BigButton type="submit" disabled={submitting}>
-          {submitting ? "Sending link..." : "Send reset link"}
-        </BigButton>
-
-        <p className="text-center text-sm text-muted">
-          Remembered it?{" "}
-          <Link href="/login" className="font-bold text-plum hover:underline underline-offset-4">
-            Back to log in
-          </Link>
-        </p>
-      </form>
-    </main>
+          <BigButton type="submit" disabled={submitting}>
+            {submitting ? "Sending link…" : "Send reset link"}
+          </BigButton>
+        </form>
+      </main>
+    </div>
   );
 }

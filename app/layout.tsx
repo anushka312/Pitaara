@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
-import localFont from "next/font/local";
+import {
+  Baloo_2,
+  Bricolage_Grotesque,
+  Figtree,
+  Kalam,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import { cookies } from "next/headers";
 import { UI_LANG_COOKIE, normalizeUiLang } from "@/lib/i18n";
 import { I18nProvider } from "@/components/I18nProvider";
@@ -8,20 +13,36 @@ import "./globals.css";
 
 const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["700", "800"],
   variable: "--font-bricolage",
   display: "swap",
 });
 
-const mukta = localFont({
-  src: [
-    { path: "../public/fonts/Mukta-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../public/fonts/Mukta-Medium.ttf", weight: "500", style: "normal" },
-    { path: "../public/fonts/Mukta-SemiBold.ttf", weight: "600", style: "normal" },
-    { path: "../public/fonts/Mukta-Bold.ttf", weight: "700", style: "normal" },
-    { path: "../public/fonts/Mukta-ExtraBold.ttf", weight: "800", style: "normal" },
-  ],
-  variable: "--font-mukta",
+const baloo2 = Baloo_2({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-baloo-2",
+  display: "swap",
+});
+
+const figtree = Figtree({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-figtree",
+  display: "swap",
+});
+
+const kalam = Kalam({
+  subsets: ["latin", "devanagari"],
+  weight: ["700"],
+  variable: "--font-kalam",
+  display: "swap",
+});
+
+const notoDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "600"],
+  variable: "--font-noto-devanagari",
   display: "swap",
 });
 
@@ -38,7 +59,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FAF8F4",
+  themeColor: "#FFD29A",
 };
 
 export default async function RootLayout({
@@ -52,11 +73,11 @@ export default async function RootLayout({
   return (
     <html
       lang={initialLang}
-      className={`${bricolageGrotesque.variable} ${mukta.variable}`}
+      className={`${bricolageGrotesque.variable} ${baloo2.variable} ${figtree.variable} ${kalam.variable} ${notoDevanagari.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <I18nProvider initialLang={initialLang}>
-          <div className="relative mx-auto min-h-dvh w-full max-w-[390px] overflow-x-clip bg-bg px-5 pt-6 pb-28 sm:border-x sm:border-line">
+          <div className="pitaara-shell relative mx-auto min-h-dvh w-full max-w-[390px] overflow-x-clip px-5 pt-0 pb-24">
             {children}
           </div>
         </I18nProvider>

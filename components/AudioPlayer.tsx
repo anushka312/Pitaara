@@ -7,12 +7,15 @@ import { formatTimer } from "@/lib/format";
 const WAVE_BARS = [10, 18, 26, 16, 30, 22, 28, 14, 24, 18, 30, 18, 26, 13, 22, 28, 15, 24, 11, 20, 14];
 
 /**
- * Calm flat audio player with play/pause, seekable waveform, and optional
- * progress callback for synced transcript sentence highlighting.
+ * Audio player matching exact pitaara-ui_(1).html play button styles:
+ * - primary: 44px #B8430A circle with white icon (Moment)
+ * - soft: 44px #FFEBD9 circle with #B8430A icon (Home / Inside / Saved / Review)
+ * - bubble: 40px #F3EEE9 circle with #B8430A icon (Chat / GroupChat bubbles)
  */
 export function AudioPlayer({
   src,
   variant = "compact",
+  tone = "primary",
   playbackRate = 1,
   label,
   fallbackDuration,
@@ -21,6 +24,7 @@ export function AudioPlayer({
 }: {
   src: string;
   variant?: "compact" | "waveform" | "iconOnly";
+  tone?: "primary" | "soft" | "bubble";
   playbackRate?: number;
   label?: string;
   fallbackDuration?: number;
@@ -70,8 +74,19 @@ export function AudioPlayer({
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
+  const btnStyle =
+    tone === "soft"
+      ? "h-[44px] w-[44px] bg-[#FFEBD9] border border-[#FFEBD9] text-[#B8430A]"
+      : tone === "bubble"
+      ? "h-[40px] w-[40px] bg-[#F3EEE9] border border-[#F3EEE9] text-[#B8430A]"
+      : "h-[44px] w-[44px] bg-[#B8430A] border border-[#B8430A] text-white";
+
   return (
-    <div className={`inline-flex items-center gap-3 ${variant === "waveform" ? "w-full" : ""} ${className}`}>
+    <div
+      className={`inline-flex items-center gap-3 ${
+        variant === "waveform" ? "w-full" : ""
+      } ${className}`}
+    >
       <audio
         ref={audioRef}
         src={src}
@@ -104,13 +119,13 @@ export function AudioPlayer({
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={playing ? "Pause audio" : "Play audio"}
-        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-plum text-white transition-colors hover:bg-plum-hover active:scale-95"
+        aria-label={playing ? "Pause" : label ? `Play ${label}` : "Play audio"}
+        className={`flex flex-none cursor-pointer items-center justify-center rounded-full p-0 transition-transform active:scale-95 ${btnStyle}`}
       >
         {playing ? (
-          <PauseIcon className="h-[18px] w-[18px]" />
+          <PauseIcon className={tone === "bubble" ? "h-[15px] w-[15px]" : "h-[17px] w-[17px]"} />
         ) : (
-          <PlayIcon className="ml-0.5 h-[18px] w-[18px]" />
+          <PlayIcon className={`ml-0.5 ${tone === "bubble" ? "h-[15px] w-[15px]" : "h-[17px] w-[17px]"}`} />
         )}
       </button>
 
@@ -139,7 +154,7 @@ export function AudioPlayer({
                 <span
                   key={idx}
                   className={`w-[3px] rounded-full transition-colors ${
-                    active ? "bg-plum" : "bg-line-strong"
+                    active ? "bg-[#B8430A]" : "bg-[#F3D9C4]"
                   } ${playing && active ? "animate-pitaara-wave" : ""}`}
                   style={{
                     height: `${height}px`,
@@ -149,15 +164,15 @@ export function AudioPlayer({
               );
             })}
           </div>
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">
+          <span className="shrink-0 text-xs font-semibold tabular-nums text-[#554D52]">
             {error ? "—" : `${formatTimer(currentTime)} / ${formatTimer(duration)}`}
           </span>
         </>
       ) : variant === "compact" && label ? (
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-ink">{label}</p>
+          <p className="truncate text-sm font-semibold text-[#1F1A1D]">{label}</p>
           {duration > 0 ? (
-            <p className="text-xs font-medium tabular-nums text-muted">
+            <p className="text-[13px] tabular-nums text-[#554D52]">
               {formatTimer(duration)}
             </p>
           ) : null}

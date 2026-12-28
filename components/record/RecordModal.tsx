@@ -2,12 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
-import {
-  CloseIcon,
-  ImageIcon,
-  MicIcon,
-  UploadIcon,
-} from "@/components/Icons";
+import { CloseIcon, ImageIcon, MicIcon, UploadIcon } from "@/components/Icons";
 import { useI18n } from "@/components/I18nProvider";
 import { formatTimer } from "@/lib/format";
 import {
@@ -19,14 +14,16 @@ import {
 } from "@/lib/recorder";
 
 const MAX_SECONDS = 30;
-const BAR_COUNT = 21;
+const BAR_COUNT = 19;
 const IDLE_BARS = [
-  14, 22, 34, 20, 44, 30, 52, 24, 38, 60, 46, 62, 36, 50, 26, 42, 22, 34, 18, 26, 14,
+  16, 30, 52, 34, 68, 54, 24, 80, 60, 38, 72, 46, 20, 56, 40, 28, 48, 32, 18,
 ];
 
 /**
- * Full-screen dark recording experience (#2E121F) with a real live Web Audio
- * waveform while recording (gracefully respects prefers-reduced-motion).
+ * Exact Record screen from pitaara-ui_(1).html:
+ * dark amber gradient (#8A3A0C -> #351503), #3D2732 close circle, #E3C4D4 label,
+ * 19 colourful .pitaara-rec-bar bars (#FF8FC3, #FFC22E, #7CC4FF), 36px timer,
+ * 88px white circle stop/record button with #6B3A50 ring & #B8430A square, "Type instead" ghost button.
  */
 export function RecordModal({
   open,
@@ -145,15 +142,14 @@ export function RecordModal({
         for (let i = 0; i < BAR_COUNT; i += 1) {
           const binIdx = Math.min(bins.length - 1, Math.floor((i / BAR_COUNT) * bins.length));
           const val = bins[binIdx] / 255;
-          const height = Math.round(14 + val * 74);
-          next.push(height);
+          next.push(Math.round(16 + val * 72));
         }
         setLevels(next);
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
     } catch {
-      // Fall back to static heights gracefully
+      // Keep CSS wave animation
     }
   }
 
@@ -284,28 +280,28 @@ export function RecordModal({
       recorderRef.current.stop();
       return;
     }
-    if (photoDataUrl) {
-      savePendingDraft({
-        audioDataUrl: null,
-        audioFilename: null,
-        audioMimeType: null,
-        durationSeconds: 0,
-        transcript: "",
-        detectedLanguage: null,
-        photoDataUrl,
-        photoFilename,
-        deliveryMode: defaultDeliveryMode,
-        replyToPostId: replyTo?.postId || null,
-        replyToCircleId: replyTo?.circleId ?? null,
-        replyToText: replyTo?.text ?? null,
-      });
-      onClose();
-      router.push("/record/check");
-      return;
-    }
     if (status === "idle") {
       void startRecording();
     }
+  }
+
+  function handleTypeInstead() {
+    savePendingDraft({
+      audioDataUrl: null,
+      audioFilename: null,
+      audioMimeType: null,
+      durationSeconds: 0,
+      transcript: "",
+      detectedLanguage: null,
+      photoDataUrl: photoDataUrlRef.current,
+      photoFilename: photoFilenameRef.current,
+      deliveryMode: defaultDeliveryMode,
+      replyToPostId: replyTo?.postId || null,
+      replyToCircleId: replyTo?.circleId ?? null,
+      replyToText: replyTo?.text ?? null,
+    });
+    handleCancel();
+    router.push("/record/check");
   }
 
   function handleCancel() {
@@ -349,96 +345,81 @@ export function RecordModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-center bg-desktop-bg/85"
+      className="fixed inset-0 z-50 flex justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="record-modal-title"
     >
-      <div className="animate-pitaara-sheet-up flex min-h-dvh w-full max-w-[390px] flex-col justify-between bg-dark px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] text-white">
-        {/* Top bar */}
-        <header className="flex items-center justify-between">
+      <div className="pitaara-dark-wash flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden text-white">
+        <header className="flex flex-none items-center justify-between p-5">
           <button
             type="button"
             onClick={handleCancel}
-            aria-label={t.close}
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-dark-line bg-dark-surface text-white transition-colors hover:bg-[#4d2538]"
+            aria-label="Close"
+            className="flex h-[44px] w-[44px] flex-none cursor-pointer items-center justify-center rounded-full border border-[#3D2732] bg-[#3D2732] p-0 text-white"
           >
             <CloseIcon className="h-5 w-5" />
           </button>
-          <span className="text-sm font-medium text-dark-muted">
+          <span className="text-[15px] text-[#E3C4D4]">
             {status === "recording"
-              ? t.recordingLabel
+              ? "Recording"
               : status === "transcribing"
-              ? t.loading
-              : replyTo?.postId
-              ? t.reply
-              : lang === "hi"
-              ? "नई याद"
-              : "New moment"}
+              ? "Writing it simply…"
+              : "Recording"}
           </span>
-          <span className="h-11 w-11" aria-hidden="true" />
+          <span className="w-[44px]" aria-hidden="true" />
         </header>
 
-        {/* Center stage */}
         {status === "transcribing" ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-            <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-dark-line border-t-marigold" />
-            <p className="font-title text-xl font-bold text-white">
-              {t.transcribing}
-            </p>
-          </div>
+          <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 pb-12 text-center">
+            <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#6B3A50] border-t-[#FFC22E]" />
+            <h1 className="m-0 text-[24px] font-extrabold text-white">
+              Writing it simply…
+            </h1>
+          </main>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-8 py-6 text-center">
-            <div className="space-y-2">
-              <h2
+          <main className="flex min-h-0 flex-1 flex-col justify-center gap-[36px] px-5 pt-1 pb-3">
+            <div className="text-center">
+              <h1
                 id="record-modal-title"
-                className="font-title text-[28px] font-bold leading-[1.2] tracking-[-0.02em] text-white"
+                className="m-0 text-[28px] font-extrabold leading-[1.25] text-white"
               >
                 {lang === "hi"
                   ? "आज की क्या ख़ास बात थी?"
                   : "What made today, today?"}
-              </h2>
-              <p className="text-[15px] text-dark-muted">
-                {lang === "hi"
-                  ? "किसी भी भाषा में बोलें"
-                  : "Speak in any language"}
+              </h1>
+              <p className="mt-2 text-[15px] leading-[1.5] text-white/72">
+                {lang === "hi" ? "किसी भी भाषा में बोलें" : "Speak in any language"}
               </p>
             </div>
 
-            {/* Live Waveform */}
             <div
-              className="flex h-[108px] w-full items-center justify-center gap-[5px]"
               aria-hidden="true"
+              className="flex h-[110px] items-center justify-center gap-[6px]"
             >
               {levels.map((height, idx) => (
                 <span
                   key={idx}
-                  className={`w-[5px] rounded-full transition-[height] duration-100 ${
-                    status === "recording"
-                      ? idx % 3 === 0
-                        ? "bg-marigold"
-                        : "bg-peach"
-                      : "bg-dark-line"
-                  }`}
+                  className="pitaara-rec-bar w-[5px] rounded-[3px]"
                   style={{ height: `${height}px` }}
                 />
               ))}
             </div>
 
-            {/* Timer */}
-            <div className="text-[18px] font-semibold tabular-nums">
-              <span className="text-white">{formatTimer(seconds)}</span>
-              <span className="text-dark-muted"> / {formatTimer(MAX_SECONDS)}</span>
+            <div className="text-center text-[36px] font-bold tabular-nums leading-none">
+              {formatTimer(seconds)}{" "}
+              <span className="text-[16px] opacity-60">
+                / {formatTimer(MAX_SECONDS)}
+              </span>
             </div>
 
-            {/* Optional photo preview */}
             {photoDataUrl ? (
-              <div className="relative w-full overflow-hidden rounded-[20px] border border-dark-line bg-dark-surface">
+              <div className="relative overflow-hidden rounded-[18px] border border-[#6B3A50]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={photoDataUrl}
                   alt="Selected photo"
-                  className="h-28 w-full object-cover"
+                  className="h-24 w-full object-cover"
                 />
                 <button
                   type="button"
@@ -446,16 +427,16 @@ export function RecordModal({
                     setPhotoDataUrl(null);
                     setPhotoFilename(null);
                   }}
-                  className="absolute top-2.5 right-2.5 cursor-pointer rounded-[12px] bg-dark px-3 py-1 text-xs font-semibold text-white"
+                  className="absolute top-2 right-2 cursor-pointer rounded-[10px] bg-[#351503] px-2.5 py-1 text-[12px] font-semibold text-white"
                 >
-                  {t.removePhoto}
+                  Remove
                 </button>
               </div>
             ) : null}
 
             {errorMsg ? (
-              <div className="w-full space-y-2 rounded-[20px] border border-dark-line bg-dark-surface p-4 text-left text-xs leading-relaxed text-dark-muted">
-                <p className="font-bold text-peach">
+              <div className="space-y-2 rounded-[18px] border border-[#6B3A50] bg-[#3D2732] p-4 text-left text-[13px] text-[#E3C4D4]">
+                <p className="font-bold text-[#FFC22E]">
                   {errorKind === "permission" ? t.micDeniedTitle : errorMsg}
                 </p>
                 {errorKind === "permission" ? (
@@ -467,44 +448,42 @@ export function RecordModal({
                 <button
                   type="button"
                   onClick={startRecording}
-                  className="mt-1 inline-flex h-9 cursor-pointer items-center rounded-[12px] bg-marigold px-4 text-xs font-bold text-ink"
+                  className="mt-1 cursor-pointer rounded-[10px] bg-[#FFC22E] px-3.5 py-1.5 text-[13px] font-bold text-[#2A0B1E]"
                 >
-                  {t.tryAgain}
+                  Retry
                 </button>
               </div>
             ) : null}
-          </div>
+          </main>
         )}
 
-        {/* Bottom single main action + subtle secondary controls */}
         {status !== "transcribing" ? (
-          <div className="space-y-3">
+          <div className="flex flex-none flex-col gap-[10px] px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
             <button
               type="button"
-              onClick={status === "recording" ? handleDone : startRecording}
-              className={`flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[17px] text-[15px] font-bold transition-colors active:scale-[0.98] ${
-                status === "recording"
-                  ? "bg-marigold text-ink"
-                  : "bg-plum text-white hover:bg-plum-hover"
-              }`}
+              onClick={handleDone}
+              aria-label={status === "recording" ? "Stop recording" : "Start recording"}
+              className="flex h-[88px] w-[88px] flex-none cursor-pointer items-center justify-center self-center rounded-full border-[6px] border-[#6B3A50] bg-white p-0"
             >
               {status === "recording" ? (
-                <>
-                  <span className="h-3 w-3 rounded-[3px] bg-ink" />
-                  <span>{t.done}</span>
-                </>
+                <span className="block h-[26px] w-[26px] rounded-[6px] bg-[#B8430A]" />
               ) : (
-                <>
-                  <MicIcon className="h-[18px] w-[18px]" />
-                  <span>{t.tapToStart.split(" (")[0]}</span>
-                </>
+                <MicIcon className="h-[34px] w-[34px] text-[#B8430A]" />
               )}
             </button>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-dark-line bg-dark-surface text-xs font-semibold text-white/90 hover:bg-[#4d2538]">
+            <button
+              type="button"
+              onClick={handleTypeInstead}
+              className="min-h-[52px] cursor-pointer rounded-[14px] border-0 bg-transparent px-5 text-[15px] font-semibold text-white"
+            >
+              Type instead
+            </button>
+
+            <div className="flex items-center justify-center gap-4 text-[12px] text-[#E3C4D4]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
                 <ImageIcon className="h-4 w-4" />
-                <span>{photoDataUrl ? t.changePhoto : t.photo}</span>
+                <span>{photoDataUrl ? "Change photo" : "Add photo"}</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -512,10 +491,9 @@ export function RecordModal({
                   className="sr-only"
                 />
               </label>
-
-              <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-dark-line bg-dark-surface text-xs font-semibold text-white/90 hover:bg-[#4d2538]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
                 <UploadIcon className="h-4 w-4" />
-                <span>{lang === "hi" ? "ऑडियो चुनें" : "Upload audio"}</span>
+                <span>Upload audio</span>
                 <input
                   type="file"
                   accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.webm"
@@ -524,16 +502,6 @@ export function RecordModal({
                 />
               </label>
             </div>
-
-            {photoDataUrl && status === "idle" ? (
-              <button
-                type="button"
-                onClick={handleDone}
-                className="flex h-[50px] w-full cursor-pointer items-center justify-center rounded-[17px] bg-cream text-[15px] font-bold text-ink"
-              >
-                {t.next}
-              </button>
-            ) : null}
           </div>
         ) : null}
       </div>

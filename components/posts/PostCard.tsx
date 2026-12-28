@@ -177,19 +177,19 @@ export function PostCard({
 
   return (
     <article
-      className={`pitaara-card space-y-3.5 p-4 ${
-        post.status === "draft" ? "border-dashed border-marigold" : ""
+      className={`pitaara-card flex flex-col gap-3 p-4 ${
+        post.status === "draft" ? "border-dashed border-[#FFC22E]" : ""
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <AvatarCircle name={authorName} size="sm" />
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-title text-sm font-bold text-ink">{authorName}</span>
+          <div className="flex items-center gap-2 text-[13px]">
+            <span className="font-semibold text-[#1F1A1D]">{authorName}</span>
             {showCircleLink && post.circle ? (
               <Link
                 href={`/chat/${post.circle.id}`}
-                className="rounded-[10px] bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-muted hover:text-plum"
+                className="rounded-[8px] bg-[#FBE3D6] px-2 py-0.5 text-[11px] font-semibold text-[#1F1A1D]"
               >
                 {post.circle.type === "direct" ? "Direct" : post.circle.name || post.circle.type}
               </Link>
@@ -199,18 +199,22 @@ export function PostCard({
 
         <div className="flex items-center gap-1.5 text-[11px] font-semibold">
           {post.status === "draft" ? (
-            <span className="rounded-[10px] bg-cream px-2 py-0.5 text-ink">Draft</span>
+            <span className="rounded-[8px] bg-[#FFF3C9] px-2 py-0.5 text-[#1F1A1D]">
+              Draft
+            </span>
           ) : null}
           {post.delivery === "recap" ? (
-            <span className="rounded-[10px] bg-plum-soft px-2 py-0.5 text-plum">Weekly box</span>
+            <span className="rounded-[8px] bg-[#FFE6CF] px-2 py-0.5 text-[#B8430A]">
+              Weekly box
+            </span>
           ) : null}
         </div>
       </div>
 
       {post.reply_preview ? (
-        <div className="rounded-[12px] border-l-[3px] border-marigold bg-bg px-3 py-2 text-xs text-muted">
+        <div className="rounded-[12px] border-l-[3px] border-[#FFC22E] bg-[#FFF3C9] px-3 py-2 text-[12px] text-[#554D52]">
           Replying to:{" "}
-          <span className="text-ink">
+          <span className="text-[#1F1A1D]">
             {post.reply_preview.original_text
               ? post.reply_preview.original_text.slice(0, 90)
               : "Voice moment"}
@@ -219,12 +223,12 @@ export function PostCard({
       ) : null}
 
       {editing ? (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <textarea
             rows={3}
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            className="pitaara-input w-full px-3.5 py-2.5 text-sm"
+            className="pitaara-textarea p-3"
           />
           <div className="flex gap-2">
             {(["now", "recap"] as const).map((option) => (
@@ -232,8 +236,10 @@ export function PostCard({
                 key={option}
                 type="button"
                 onClick={() => setDraftDelivery(option)}
-                className={`cursor-pointer rounded-[12px] px-3 py-1.5 text-xs font-semibold ${
-                  draftDelivery === option ? "bg-plum text-white" : "bg-surface-muted text-muted"
+                className={`cursor-pointer rounded-[10px] px-3 py-1.5 text-[12px] font-semibold ${
+                  draftDelivery === option
+                    ? "bg-[#351503] text-white"
+                    : "bg-[#FBE3D6] text-[#1F1A1D]"
                 }`}
               >
                 {option === "now" ? "Send now" : "Weekly box"}
@@ -242,7 +248,7 @@ export function PostCard({
           </div>
           <div className="flex gap-2">
             <BigButton fullWidth={false} disabled={savingEdit} onClick={handleSaveEdit}>
-              {savingEdit ? "Saving..." : "Save edit"}
+              {savingEdit ? "Saving…" : "Save edit"}
             </BigButton>
             <button
               type="button"
@@ -251,16 +257,16 @@ export function PostCard({
                 setDraftText(post.original_text ?? "");
                 setDraftDelivery(post.delivery);
               }}
-              className="cursor-pointer rounded-[12px] px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+              className="cursor-pointer rounded-[10px] px-3 py-1.5 text-[12px] font-semibold text-[#554D52]"
             >
               Cancel
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {post.photo_url ? (
-            <div className="overflow-hidden rounded-[16px] border border-line bg-sand">
+            <div className="overflow-hidden rounded-[12px] bg-[#E7DFD6]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={post.photo_url}
@@ -270,13 +276,11 @@ export function PostCard({
             </div>
           ) : null}
           {sentences.length > 0 ? (
-            <p className="text-[15px] leading-relaxed text-ink">
+            <p className="m-0 text-[15px] leading-[1.6] text-[#1F1A1D]">
               {sentences.map((s, idx) => (
                 <span
                   key={idx}
-                  className={`rounded-[5px] px-0.5 transition-colors ${
-                    idx === activeSentenceIdx ? "bg-cream font-semibold" : ""
-                  }`}
+                  className={idx === activeSentenceIdx ? "bg-[#FCE8B0]" : undefined}
                 >
                   {s}{" "}
                 </span>
@@ -284,13 +288,12 @@ export function PostCard({
             </p>
           ) : null}
           {post.audio_url ? (
-            <div className="rounded-[16px] bg-bg p-2.5">
-              <AudioPlayer
-                src={post.audio_url}
-                variant="waveform"
-                onProgress={(ratio) => setAudioProgress(ratio)}
-              />
-            </div>
+            <AudioPlayer
+              src={post.audio_url}
+              variant="waveform"
+              tone="soft"
+              onProgress={(ratio) => setAudioProgress(ratio)}
+            />
           ) : null}
         </div>
       )}
@@ -298,18 +301,20 @@ export function PostCard({
       {error ? <Message tone="error">{error}</Message> : null}
 
       {translation ? (
-        <div className="space-y-2 rounded-[16px] border border-line bg-success-soft p-3.5 text-sm">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-green">
+        <div className="space-y-2 rounded-[14px] border border-[#E6F2D5] bg-[#E6F2D5] p-3.5 text-[14px]">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#2F6B1F]">
             <span>
               {translation.language} · {translation.style} · {Number(translation.speech_pace).toFixed(1)}×
             </span>
             <span>{translation.cached ? "Cached" : "Fresh"}</span>
           </div>
-          <p className="whitespace-pre-wrap leading-relaxed text-ink">{translation.text}</p>
+          <p className="m-0 whitespace-pre-wrap leading-relaxed text-[#1F1A1D]">
+            {translation.text}
+          </p>
           {translation.audio_url ? (
-            <AudioPlayer src={translation.audio_url} variant="waveform" />
+            <AudioPlayer src={translation.audio_url} variant="waveform" tone="primary" />
           ) : translation.warning ? (
-            <p className="text-xs text-muted">{translation.warning}</p>
+            <p className="text-[12px] text-[#554D52]">{translation.warning}</p>
           ) : null}
         </div>
       ) : null}
@@ -320,7 +325,7 @@ export function PostCard({
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="cursor-pointer rounded-[12px] border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-muted"
+              className="cursor-pointer rounded-[10px] border border-[#F1E6D6] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1F1A1D]"
             >
               Edit
             </button>
@@ -328,9 +333,9 @@ export function PostCard({
               type="button"
               onClick={handleShare}
               disabled={sharing}
-              className="cursor-pointer rounded-[12px] bg-plum px-3 py-1.5 text-xs font-semibold text-white hover:bg-plum-hover disabled:opacity-60"
+              className="cursor-pointer rounded-[10px] border-0 bg-[#B8430A] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60"
             >
-              {sharing ? "Sharing..." : "Share"}
+              {sharing ? "Sharing…" : "Share"}
             </button>
           </>
         ) : null}
@@ -340,10 +345,10 @@ export function PostCard({
             type="button"
             onClick={handleTranslate}
             disabled={translating}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] border border-line bg-bg px-3 py-1.5 text-xs font-semibold text-plum hover:border-line-strong disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#F1E6D6] bg-[#FFEBD9] px-3 py-1.5 text-[12px] font-semibold text-[#B8430A] disabled:opacity-60"
           >
             <GlobeIcon className="h-3.5 w-3.5" />
-            <span>{translating ? "Translating..." : "In my language"}</span>
+            <span>{translating ? "Translating…" : "In my language"}</span>
           </button>
         ) : null}
 
@@ -351,10 +356,10 @@ export function PostCard({
           type="button"
           onClick={handleToggleSave}
           disabled={togglingSave}
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-[12px] border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-[10px] border px-3 py-1.5 text-[12px] font-semibold disabled:opacity-60 ${
             saved
-              ? "border-marigold bg-marigold text-ink"
-              : "border-line bg-bg text-muted hover:text-ink"
+              ? "border-[#FFC22E] bg-[#FFC22E] text-[#2A0B1E]"
+              : "border-[#F1E6D6] bg-white text-[#554D52]"
           }`}
         >
           <BookmarkIcon filled={saved} className="h-3.5 w-3.5" />
@@ -365,7 +370,7 @@ export function PostCard({
           <button
             type="button"
             onClick={() => onReply(post)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[12px] border border-line bg-bg px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[10px] border border-[#F1E6D6] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#554D52]"
           >
             <MessageIcon className="h-3.5 w-3.5" />
             <span>Reply</span>
