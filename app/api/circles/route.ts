@@ -268,7 +268,9 @@ export async function POST(request: Request) {
   // Direct chat between two people (no family required; unique per pair)
   if (circleType === "direct") {
     const rawUsername =
-      typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+      typeof body.username === "string"
+        ? body.username.trim().toLowerCase().replace(/^@/, "")
+        : "";
     if (!USERNAME_PATTERN.test(rawUsername)) {
       return NextResponse.json(
         { error: "Please enter a valid friend username (3–30 lowercase letters, numbers, or _)." },
@@ -283,10 +285,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const escapedUsername = rawUsername.replace(/[\\%_]/g, "\\$&");
     const { data: friend, error: friendError } = await admin
       .from("users")
       .select("id, username, name")
-      .eq("username", rawUsername)
+      .ilike("username", escapedUsername)
+      .limit(1)
       .maybeSingle();
 
     if (friendError) {

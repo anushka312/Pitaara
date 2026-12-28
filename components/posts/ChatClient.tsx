@@ -14,6 +14,7 @@ import { Message } from "@/components/Message";
 import { useI18n } from "@/components/I18nProvider";
 import { RecordModal } from "@/components/record/RecordModal";
 import { formatRecapShort, languageLabel, sanitizeTelHref } from "@/lib/format";
+import { shareOrCopyInvite } from "@/lib/share";
 
 interface ChatMember {
   user_id: string;
@@ -266,12 +267,19 @@ export function ChatClient({
 
   async function copyInvite() {
     const url = `${window.location.origin}/join/${inviteCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
+    const outcome = await shareOrCopyInvite({
+      title: `Join ${circleName} on Pitaara`,
+      text: `Use code ${inviteCode} or open this link to join ${circleName} on Pitaara.`,
+      url,
+    });
+    if (outcome === "shared") {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setInviteStatus(url);
+    } else if (outcome === "copied") {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } else {
+      setInviteStatus(`Share link: ${url} (code: ${inviteCode})`);
     }
   }
 
@@ -327,13 +335,18 @@ export function ChatClient({
         {membersOpen && circleType !== "direct" ? (
           <div className="pitaara-card space-y-3 p-4 text-[14px]">
             <div className="flex items-center justify-between gap-2">
-              <div className="font-bold text-[#1F1A1D]">Members</div>
+              <div className="flex items-center gap-2">
+                <div className="font-bold text-[#1F1A1D]">Members</div>
+                <span className="rounded-[8px] bg-[#FAF6F0] px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-[#554D52]">
+                  {inviteCode}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => void copyInvite()}
                 className="cursor-pointer rounded-[10px] border-0 bg-[#FFE6CF] px-3 py-1.5 text-[12px] font-bold text-[#B8430A]"
               >
-                {copied ? "Copied!" : "Copy invite"}
+                {copied ? "Shared!" : "Share invite"}
               </button>
             </div>
             <ul className="divide-y divide-[#F1E6D6]">

@@ -19,7 +19,12 @@ export default async function LoginPage({
 
   if (user) {
     const defaultPath = await getPostAuthRedirectPath(user.id);
-    redirect(defaultPath === "/onboarding" ? "/onboarding" : nextPath ?? "/home");
+    if (defaultPath === "/onboarding") {
+      redirect(
+        nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : "/onboarding"
+      );
+    }
+    redirect(nextPath ?? "/home");
   }
 
   const initialMode = params.mode === "signup" ? "signup" : "login";
