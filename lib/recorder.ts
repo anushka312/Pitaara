@@ -47,11 +47,50 @@ export function extensionForMimeType(mimeType: string): string {
   return "webm";
 }
 
+export interface AudioInputDevice {
+  deviceId: string;
+  label: string;
+}
+
+export async function listAudioInputDevices(): Promise<AudioInputDevice[]> {
+  if (
+    typeof window === "undefined" ||
+    !navigator.mediaDevices ||
+    typeof navigator.mediaDevices.enumerateDevices !== "function"
+  ) {
+    return [];
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices
+      .filter((d) => d.kind === "audioinput")
+      .map((d, idx) => ({
+        deviceId: d.deviceId,
+        label: d.label?.trim() || `Microphone ${idx + 1}`,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export function getRecorderErrorInfo(error: unknown): {
   kind: "permission" | "missing" | "busy" | "unsupported" | "generic";
   message: string;
 } {
-  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+  if (typeof window === "undefined") {
+    return {
+      kind: "unsupported",
+      message: "Recording is only available in the browser.",
+    };
+  }
+  if (!window.isSecureContext) {
+    return {
+      kind: "unsupported",
+      message:
+        "Microphone access requires HTTPS or http://localhost. Open Pitaara on localhost or HTTPS to record.",
+    };
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
     return {
       kind: "unsupported",
       message:
@@ -62,19 +101,35 @@ export function getRecorderErrorInfo(error: unknown): {
     error && typeof error === "object" && "name" in error
       ? String((error as { name?: unknown }).name)
       : "";
-  if (errName === "NotAllowedError" || errName === "PermissionDeniedError" || errName === "SecurityError") {
+  if (
+    errName === "NotAllowedError" ||
+    errName === "PermissionDeniedError" ||
+    errName === "SecurityError"
+  ) {
     return { kind: "permission", message: "Microphone permission was denied." };
   }
   if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
     return {
       kind: "missing",
-      message: "No microphone found. Plug one in or upload an audio file instead.",
+      message:
+        "No microphone detected. Check your browser/OS audio input or upload an audio file instead.",
     };
   }
-  if (errName === "NotReadableError" || errName === "TrackStartError") {
+  if (
+    errName === "NotReadableError" ||
+    errName === "TrackStartError" ||
+    errName === "AbortError"
+  ) {
     return {
       kind: "busy",
-      message: "Your microphone is busy in another app. Close it and try again.",
+      message: "Your microphone is busy or disconnected. Close other apps and try again.",
+    };
+  }
+  if (errName === "OverconstrainedError") {
+    return {
+      kind: "missing",
+      message:
+        "The selected microphone is unavailable. Pick another microphone or click Retry.",
     };
   }
   return {

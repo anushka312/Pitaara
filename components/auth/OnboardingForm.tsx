@@ -35,16 +35,33 @@ export function OnboardingForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [warning, setWarning] = useState<string | null>(null);
+
   function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreview(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Profile photo must be under 5 MB.");
+      e.target.value = "";
+      return;
+    }
+    setError(null);
+    setWarning(null);
     setPhotoFile(file);
-    if (file) setPhotoPreview(URL.createObjectURL(file));
-    else setPhotoPreview(null);
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setWarning(null);
     if (!name.trim()) {
       setError("Please enter your name.");
       return;
@@ -66,12 +83,19 @@ export function OnboardingForm({
       if (photoFile) formData.append("photo", photoFile);
 
       const response = await fetch("/api/me", { method: "PATCH", body: formData });
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as {
+        error?: string;
+        warning?: string | null;
+      };
       if (!response.ok) {
         setError(data.error ?? t.errorGeneric);
         return;
       }
       setLang(language);
+      if (data.warning) {
+        setWarning(data.warning);
+        return;
+      }
       router.push(nextPath ?? "/home");
       router.refresh();
     } catch {
@@ -98,6 +122,7 @@ export function OnboardingForm({
 
       <main className="flex min-h-0 flex-1 flex-col gap-[12px] pt-1 pb-4">
         {error ? <Message tone="error">{error}</Message> : null}
+        {warning ? <Message tone="info">{warning}</Message> : null}
 
         <div className="flex justify-center">
           <label className="flex h-[88px] w-[88px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#E7DFD6] text-center text-[13px] font-medium text-[#554D52]">
@@ -204,8 +229,20 @@ export function OnboardingForm({
 
       <div className="flex flex-none flex-col gap-[10px] pt-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <BigButton type="submit" disabled={saving} variant="primary">
-          {saving ? t.saving : "Continue"}
+          {saving ? t.saving : warning ? "Retry photo upload" : "Continue"}
         </BigButton>
+        {warning ? (
+          <BigButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              router.push(nextPath ?? "/home");
+              router.refresh();
+            }}
+          >
+            Continue to Home
+          </BigButton>
+        ) : null}
       </div>
     </form>
   );
