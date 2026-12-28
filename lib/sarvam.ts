@@ -201,13 +201,35 @@ export interface TranscribeAudioResult {
   languageProbability: number | null;
 }
 
+function normalizeSarvamAudioMimeType(file: File): string {
+  // Sarvam STT rejects MIME parameters such as ";codecs=opus".
+  const base = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (base === "video/mp4") return "audio/mp4";
+  if (base) return base;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "webm") return "audio/webm";
+  if (ext === "ogg") return "audio/ogg";
+  if (ext === "opus") return "audio/opus";
+  if (ext === "m4a" || ext === "mp4") return "audio/mp4";
+  if (ext === "aac") return "audio/aac";
+  if (ext === "wav") return "audio/wav";
+  if (ext === "mp3") return "audio/mpeg";
+  if (ext === "flac") return "audio/flac";
+  return "application/octet-stream";
+}
+
 export async function transcribeAudio({
   file,
   languageCode = "unknown",
   keyterms,
 }: TranscribeAudioInput): Promise<TranscribeAudioResult> {
   const formData = new FormData();
-  formData.append("file", file, file.name || "audio.webm");
+  const normalizedType = normalizeSarvamAudioMimeType(file);
+  const uploadBlob =
+    normalizedType === file.type
+      ? file
+      : new Blob([await file.arrayBuffer()], { type: normalizedType });
+  formData.append("file", uploadBlob, file.name || "audio.webm");
   formData.append("model", SARVAM_STT_MODEL);
   formData.append("mode", SARVAM_STT_MODE);
   formData.append("language_code", languageCode);

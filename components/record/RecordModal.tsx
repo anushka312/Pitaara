@@ -321,7 +321,7 @@ export function RecordModal({
         const shouldRetryDefault =
           name === "OverconstrainedError" ||
           name === "TypeError" ||
-          (Boolean(selectedDeviceId) && name === "NotFoundError");
+          name === "NotFoundError";
         if (!shouldRetryDefault) throw constraintErr;
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         if (selectedDeviceId) {
@@ -388,7 +388,8 @@ export function RecordModal({
 
       recorder.onstop = () => {
         const elapsed = secondsRef.current;
-        const mimeType = recorder.mimeType || chosen.mimeType || "audio/webm";
+        const rawMimeType = recorder.mimeType || chosen.mimeType || "audio/webm";
+        const mimeType = rawMimeType.split(";")[0].trim().toLowerCase() || "audio/webm";
         const ext = extensionForMimeType(mimeType);
         const blob = new Blob(chunksRef.current, { type: mimeType });
         cleanupMedia();
@@ -420,6 +421,7 @@ export function RecordModal({
       }, 1000);
     } catch (err) {
       cleanupMedia();
+      void listAudioInputDevices().then(setDevices);
       const info = getRecorderErrorInfo(err);
       setErrorKind(info.kind);
       setErrorMsg(info.message);
@@ -503,7 +505,7 @@ export function RecordModal({
       aria-modal="true"
       aria-labelledby="record-modal-title"
     >
-      <div className="pitaara-dark-wash flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden text-white">
+      <div className="pitaara-dark-wash flex h-dvh w-full max-w-[390px] flex-col overflow-hidden text-white">
         <header className="flex flex-none items-center justify-between p-5">
           <button
             type="button"
@@ -520,14 +522,15 @@ export function RecordModal({
         </header>
 
         {status === "transcribing" ? (
-          <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 pb-12 text-center">
+          <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-5 pb-12 text-center">
             <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#6B3A50] border-t-[#FFC22E]" />
             <h1 className="m-0 text-[24px] font-extrabold text-white">
               {t.transcribing}
             </h1>
           </main>
         ) : (
-          <main className="flex min-h-0 flex-1 flex-col justify-center gap-[36px] px-5 pt-1 pb-3">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-1 pb-3">
+            <div className="my-auto flex flex-col gap-[24px]">
             <div className="text-center">
               <h1
                 id="record-modal-title"
@@ -616,7 +619,7 @@ export function RecordModal({
 
             {errorMsg ? (
               <div className="space-y-2 rounded-[18px] border border-[#6B3A50] bg-[#3D2732] p-4 text-left text-[13px] text-[#E3C4D4]">
-                <p className="font-bold text-[#FFC22E]">
+                <p className="break-words font-bold text-[#FFC22E]">
                   {errorKind === "permission" ? t.micDeniedTitle : errorMsg}
                 </p>
                 {errorKind === "permission" ? (
@@ -624,6 +627,19 @@ export function RecordModal({
                     <p>{t.micDeniedChrome}</p>
                     <p>{t.micDeniedSafari}</p>
                   </>
+                ) : errorKind === "missing" ? (
+                  <p className="text-[12px] leading-relaxed text-[#E3C4D4]/85">
+                    Inputs visible to this browser: {devices.length}. Check your
+                    browser microphone setting (e.g.{" "}
+                    <span className="font-mono">
+                      brave://settings/content/microphone
+                    </span>{" "}
+                    or{" "}
+                    <span className="font-mono">
+                      chrome://settings/content/microphone
+                    </span>
+                    ) and your OS Privacy &amp; Sound Input settings.
+                  </p>
                 ) : null}
                 <button
                   type="button"
@@ -634,6 +650,7 @@ export function RecordModal({
                 </button>
               </div>
             ) : null}
+            </div>
           </main>
         )}
 
