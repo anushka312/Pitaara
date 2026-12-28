@@ -418,7 +418,8 @@ export async function translateWithMayura({
       target_language_code: targetLanguage,
       model: SARVAM_TRANSLATE_FALLBACK_MODEL,
       mode,
-      numerals_format: "international",
+      numerals_format: "native",
+      output_script: "spoken-form-in-native",
     };
     if (normalizedGender) {
       payload.speaker_gender = normalizedGender;
@@ -518,7 +519,9 @@ export async function translateTextForPipeline({
       model,
     };
     if (useMayura) {
-      payload.mode = "modern-colloquial";
+      payload.mode = "classic-colloquial";
+      payload.output_script = "spoken-form-in-native";
+      payload.numerals_format = "native";
     }
     if (normalizedGender) {
       payload.speaker_gender = normalizedGender;
