@@ -39,6 +39,33 @@ export async function uploadPrivateFile({
   }
 }
 
+export async function downloadPrivateFile(
+  path: string | null | undefined
+): Promise<{ buffer: Buffer | null; contentType: string | null; error: string | null }> {
+  if (!path) {
+    return { buffer: null, contentType: null, error: "Missing storage path" };
+  }
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage.from(MEDIA_BUCKET).download(path);
+    if (error || !data) {
+      const msg = error?.message || "Could not download file";
+      console.error("Private storage download error:", msg);
+      return { buffer: null, contentType: null, error: msg };
+    }
+    const arrayBuffer = await data.arrayBuffer();
+    return {
+      buffer: Buffer.from(arrayBuffer),
+      contentType: data.type || null,
+      error: null,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Storage download failed";
+    console.error("Private storage download error:", message);
+    return { buffer: null, contentType: null, error: message };
+  }
+}
+
 export async function createSignedMediaUrl(
   path: string | null | undefined,
   expiresInSeconds = SIGNED_URL_TTL_SECONDS

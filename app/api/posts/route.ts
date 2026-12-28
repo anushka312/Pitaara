@@ -6,7 +6,12 @@ import {
   getJoinedCircleIds,
   isPostReleased,
 } from "@/lib/circles-server";
-import { MAX_AUDIO_BYTES, MAX_REWRITE_INPUT_CHARS } from "@/lib/sarvam";
+import {
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_REWRITE_INPUT_CHARS,
+} from "@/lib/sarvam";
+import { updatePostTranslationState } from "@/lib/voice-pipeline";
 import {
   createSignedMediaUrl,
   createSignedMediaUrls,
@@ -209,6 +214,7 @@ export async function POST(request: Request) {
   let photoPath: string | null = null;
   let uploadFile: File | null = null;
   let photoFile: File | null = null;
+  let durationSecondsRaw: string | number | null = null;
 
   if (contentType.includes("multipart/form-data")) {
     let formData: FormData;
@@ -230,6 +236,10 @@ export async function POST(request: Request) {
     originalLanguage = typeof rawLang === "string" && rawLang.trim() ? rawLang.trim() : null;
     const rawReply = formData.get("reply_to");
     replyTo = typeof rawReply === "string" && rawReply.trim() ? rawReply.trim() : null;
+    const rawDuration = formData.get("duration_seconds");
+    if (typeof rawDuration === "string" && rawDuration.trim()) {
+      durationSecondsRaw = rawDuration.trim();
+    }
     const fileEntry = formData.get("file");
     if (fileEntry instanceof File && fileEntry.size > 0) {
       uploadFile = fileEntry;
@@ -369,6 +379,24 @@ export async function POST(request: Request) {
   }
 
   const warnings: string[] = [];
+  if (durationSecondsRaw !== null) {
+    const duration = Number(durationSecondsRaw);
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return NextResponse.json(
+        { error: "duration_seconds must be a positive number." },
+        { status: 400 }
+      );
+    }
+    if (duration > MAX_AUDIO_DURATION_SECONDS) {
+      return NextResponse.json(
+        {
+          error: `Audio clip is too long (${duration.toFixed(1)}s). Maximum length is ${MAX_AUDIO_DURATION_SECONDS} seconds.`,
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   if (uploadFile) {
     if (uploadFile.size > MAX_AUDIO_BYTES) {
       return NextResponse.json(
@@ -385,10 +413,11 @@ export async function POST(request: Request) {
     const ext = getSafeAudioExtension(uploadFile);
     const storagePath = `posts/${circleId}/${auth.profile.id}/${randomUUID()}.${ext}`;
     const buffer = Buffer.from(await uploadFile.arrayBuffer());
+    const cleanAudioType = (uploadFile.type || "audio/webm").split(";")[0].trim() || "audio/webm";
     const uploaded = await uploadPrivateFile({
       path: storagePath,
       buffer,
-      contentType: uploadFile.type || "audio/webm",
+      contentType: cleanAudioType,
     });
     if (uploaded.error) {
       warnings.push(
@@ -453,6 +482,13 @@ export async function POST(request: Request) {
       { error: "Could not save your draft right now." },
       { status: 500 }
     );
+  }
+
+  if (kind === "voice" && audioPath) {
+    await updatePostTranslationState(admin, created.id as string, {
+      translation_status: "processing",
+      translation_error: null,
+    });
   }
 
   const [audioUrl, photoUrl] = await Promise.all([

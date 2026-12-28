@@ -76,6 +76,8 @@ export default async function ChatPage({
         inviteCode={joined.circle.invite_code}
         recapDay={joined.circle.recap_day}
         recapTime={joined.circle.recap_time}
+        timezone={joined.circle.timezone}
+        isCreator={joined.circle.created_by === profile.id}
         members={members}
         myUserId={profile.id}
       />

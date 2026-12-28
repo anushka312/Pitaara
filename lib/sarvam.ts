@@ -6,11 +6,13 @@ import {
   MAX_AUDIO_DURATION_SECONDS,
   MAX_MAYURA_INPUT_CHARS,
   MAX_REWRITE_INPUT_CHARS,
+  MAX_SARVAM_TRANSLATE_INPUT_CHARS,
   MAX_TTS_TEXT_CHARS,
   SARVAM_API_BASE_URL,
   SARVAM_LLM_MODEL,
   SARVAM_STT_MODE,
   SARVAM_STT_MODEL,
+  SARVAM_TRANSLATE_EXTENDED_MODEL,
   SARVAM_TRANSLATE_FALLBACK_MODEL,
   SARVAM_TTS_MODEL,
   SUPPORTED_STT_LANGUAGES,
@@ -19,6 +21,7 @@ import {
   type SarvamSttLanguage,
   type SarvamTtsLanguage,
   buildRewriteSystemPrompt,
+  isAllowedPipelineLanguage,
   mapStyleToMayuraMode,
   normalizeMayuraSourceLanguage,
   normalizeSpeakerGender,
@@ -31,10 +34,9 @@ import {
  * Never import this file from a Client Component — it reads SARVAM_API_KEY.
  *
  * Verified against Sarvam API docs (Dec 2026) — see docs/sarvam-notes.md:
- * - STT:      POST https://api.sarvam.ai/speech-to-text      (saaras:v4, mode: codemix, <= 30s)
- * - LLM:      POST https://api.sarvam.ai/v2/chat/completions (sarvam-105b, reasoning_effort: null)
- * - Fallback: POST https://api.sarvam.ai/translate           (mayura:v1, <= 1000 chars per chunk)
- * - TTS:      POST https://api.sarvam.ai/text-to-speech      (bulbul:v4-flash, pace: 0.5–2.0)
+ * - STT:      POST https://api.sarvam.ai/speech-to-text      (saaras:v4, mode: transcribe, <= 30s)
+ * - Translate:POST https://api.sarvam.ai/translate           (mayura:v1 <= 1000 chars; sarvam-translate:v1 <= 2000 chars)
+ * - TTS:      POST https://api.sarvam.ai/text-to-speech      (bulbul:v3, speaker: shubh, pace: 0.5–2.0, <= 2500 chars)
  */
 
 export {
@@ -44,15 +46,18 @@ export {
   MAX_AUDIO_DURATION_SECONDS,
   MAX_MAYURA_INPUT_CHARS,
   MAX_REWRITE_INPUT_CHARS,
+  MAX_SARVAM_TRANSLATE_INPUT_CHARS,
   MAX_TTS_TEXT_CHARS,
   SARVAM_API_BASE_URL,
   SARVAM_LLM_MODEL,
   SARVAM_STT_MODE,
   SARVAM_STT_MODEL,
+  SARVAM_TRANSLATE_EXTENDED_MODEL,
   SARVAM_TRANSLATE_FALLBACK_MODEL,
   SARVAM_TTS_MODEL,
   SUPPORTED_STT_LANGUAGES,
   SUPPORTED_TTS_LANGUAGES,
+  isAllowedPipelineLanguage,
   pickDefaultSpeaker,
   type MayuraMode,
   type SarvamSttLanguage,
@@ -175,7 +180,8 @@ async function fetchWithRetry(
   let attempt = 0;
   while (true) {
     const response = await fetch(url, init);
-    if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
+    const shouldRetry = response.status === 429 || response.status >= 500;
+    if (shouldRetry && attempt < maxRetries) {
       const waitMs = 400 * Math.pow(2, attempt);
       await new Promise((resolve) => setTimeout(resolve, waitMs));
       attempt += 1;
@@ -250,7 +256,11 @@ export async function transcribeAudio({
   });
 
   if (!response.ok) {
-    const { message, requestId } = parseErrorBody(await response.text());
+    const rawBody = await response.text();
+    console.error(
+      `[sarvam] step=speech-to-text status=${response.status} body=${rawBody}`
+    );
+    const { message, requestId } = parseErrorBody(rawBody);
     throw friendlySarvamError(response.status, message, requestId);
   }
 
@@ -421,7 +431,11 @@ export async function translateWithMayura({
     });
 
     if (!response.ok) {
-      const { message, requestId } = parseErrorBody(await response.text());
+      const rawBody = await response.text();
+      console.error(
+        `[sarvam] step=translate model=${SARVAM_TRANSLATE_FALLBACK_MODEL} status=${response.status} body=${rawBody}`
+      );
+      const { message, requestId } = parseErrorBody(rawBody);
       throw friendlySarvamError(response.status, message, requestId);
     }
 
@@ -448,6 +462,106 @@ export async function translateWithMayura({
     text: translatedChunks.join(" "),
     model: SARVAM_TRANSLATE_FALLBACK_MODEL,
     usedFallback: true,
+    fallbackReason: null,
+  };
+}
+
+/**
+ * Pipeline translation helper on POST /translate:
+ * - Source language in the 11 allowed languages (or "auto"): mayura:v1,
+ *   mode "modern-colloquial", max 1000 chars per request.
+ * - Source language outside the 11 allowed languages (e.g. as-IN, ur-IN, ne-IN):
+ *   sarvam-translate:v1, formal style only (omits colloquial mode), max 2000 chars per request.
+ */
+export async function translateTextForPipeline({
+  text,
+  sourceLanguage,
+  targetLanguage,
+  speakerGender,
+}: {
+  text: string;
+  sourceLanguage: string;
+  targetLanguage: SarvamTtsLanguage;
+  speakerGender?: string | null;
+}): Promise<RewriteMomentResult> {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new SarvamApiError("Text to translate cannot be empty.", 400);
+  }
+  if (!isAllowedPipelineLanguage(targetLanguage)) {
+    throw new SarvamApiError(
+      `Unsupported target language "${targetLanguage}". Allowed: ${SUPPORTED_TTS_LANGUAGES.join(", ")}.`,
+      400
+    );
+  }
+
+  const normalizedSource = sourceLanguage.trim();
+  const useMayura =
+    normalizedSource === "auto" || isAllowedPipelineLanguage(normalizedSource);
+  const model = useMayura
+    ? SARVAM_TRANSLATE_FALLBACK_MODEL
+    : SARVAM_TRANSLATE_EXTENDED_MODEL;
+  const maxChunkChars = useMayura
+    ? MAX_MAYURA_INPUT_CHARS
+    : MAX_SARVAM_TRANSLATE_INPUT_CHARS;
+  const chunks = splitTextIntoChunks(trimmed, maxChunkChars);
+  const normalizedGender = normalizeSpeakerGender(speakerGender);
+
+  const translatedChunks: string[] = [];
+  let lastRequestId: string | null = null;
+
+  for (const chunk of chunks) {
+    const payload: Record<string, unknown> = {
+      input: chunk,
+      source_language_code: normalizedSource || "auto",
+      target_language_code: targetLanguage,
+      model,
+    };
+    if (useMayura) {
+      payload.mode = "modern-colloquial";
+    }
+    if (normalizedGender) {
+      payload.speaker_gender = normalizedGender;
+    }
+
+    const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/translate`, {
+      method: "POST",
+      headers: createSarvamHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const rawBody = await response.text();
+      console.error(
+        `[sarvam] step=translate model=${model} status=${response.status} body=${rawBody}`
+      );
+      const { message, requestId } = parseErrorBody(rawBody);
+      throw friendlySarvamError(response.status, message, requestId);
+    }
+
+    const data = (await response.json()) as {
+      request_id?: string | null;
+      translated_text?: string;
+    };
+
+    const translated = data.translated_text?.trim();
+    if (!translated) {
+      throw new SarvamApiError(
+        `Sarvam ${model} returned an empty translation.`,
+        502,
+        data.request_id ?? undefined
+      );
+    }
+
+    lastRequestId = data.request_id ?? lastRequestId;
+    translatedChunks.push(translated);
+  }
+
+  return {
+    requestId: lastRequestId,
+    text: translatedChunks.join(" "),
+    model,
+    usedFallback: !useMayura,
     fallbackReason: null,
   };
 }
@@ -583,7 +697,11 @@ export async function synthesizeSpeech({
   });
 
   if (!response.ok) {
-    const { message, requestId } = parseErrorBody(await response.text());
+    const rawBody = await response.text();
+    console.error(
+      `[sarvam] step=text-to-speech model=${SARVAM_TTS_MODEL} status=${response.status} body=${rawBody}`
+    );
+    const { message, requestId } = parseErrorBody(rawBody);
     throw friendlySarvamError(response.status, message, requestId);
   }
 

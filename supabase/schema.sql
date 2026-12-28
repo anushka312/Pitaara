@@ -72,8 +72,19 @@ create table if not exists public.posts (
   delivery text not null default 'now' check (delivery in ('now', 'recap')),
   release_at timestamptz,
   status text not null default 'draft' check (status in ('draft', 'shared')),
+  translation_status text not null default 'none' check (
+    translation_status in ('none', 'processing', 'ready', 'unavailable')
+  ),
+  translation_error text,
   created_at timestamptz not null default now()
 );
+
+-- Safe upgrade if public.posts already exists from an earlier run
+alter table public.posts
+  add column if not exists translation_status text not null default 'none' check (
+    translation_status in ('none', 'processing', 'ready', 'unavailable')
+  ),
+  add column if not exists translation_error text;
 
 -- 5. Translations (unique per post, language, style, and speech_pace)
 create table if not exists public.translations (
@@ -100,6 +111,7 @@ create index if not exists idx_circle_members_user_id on public.circle_members(u
 create index if not exists idx_posts_circle_created_at on public.posts(circle_id, created_at desc);
 create index if not exists idx_posts_recap_release on public.posts(delivery, release_at) where status = 'shared';
 create index if not exists idx_translations_post_id on public.translations(post_id);
+create index if not exists idx_translations_post_language on public.translations(post_id, language);
 create index if not exists idx_saves_user_id on public.saves(user_id, created_at desc);
 
 -- Helper functions for non-recursive RLS checks

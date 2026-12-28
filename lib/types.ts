@@ -11,6 +11,7 @@ export type RecapDay =
 export type PostKind = "voice" | "text";
 export type PostDelivery = "now" | "recap";
 export type PostStatus = "draft" | "shared";
+export type PostTranslationStatus = "none" | "processing" | "ready" | "unavailable";
 
 export interface UserProfile {
   id: string;
@@ -60,6 +61,8 @@ export interface Post {
   delivery: PostDelivery;
   release_at: string | null;
   status: PostStatus;
+  translation_status?: PostTranslationStatus | null;
+  translation_error?: string | null;
   created_at: string;
 }
 

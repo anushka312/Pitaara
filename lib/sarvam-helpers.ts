@@ -6,15 +6,17 @@
 export const SARVAM_API_BASE_URL = "https://api.sarvam.ai";
 
 export const SARVAM_STT_MODEL = "saaras:v4";
-export const SARVAM_STT_MODE = "codemix";
+export const SARVAM_STT_MODE = "transcribe";
 export const SARVAM_LLM_MODEL = "sarvam-105b";
 export const SARVAM_TRANSLATE_FALLBACK_MODEL = "mayura:v1";
-export const SARVAM_TTS_MODEL = "bulbul:v4-flash";
+export const SARVAM_TRANSLATE_EXTENDED_MODEL = "sarvam-translate:v1";
+export const SARVAM_TTS_MODEL = "bulbul:v3";
 
 export const MAX_AUDIO_DURATION_SECONDS = 30;
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_REWRITE_INPUT_CHARS = 4000;
 export const MAX_MAYURA_INPUT_CHARS = 1000; // mayura:v1 limit per request
+export const MAX_SARVAM_TRANSLATE_INPUT_CHARS = 2000; // sarvam-translate:v1 limit per request
 export const MAX_TTS_TEXT_CHARS = 2500; // REST /text-to-speech limit
 
 export const SUPPORTED_STT_LANGUAGES = [
@@ -100,56 +102,74 @@ export type MayuraMode =
 export type SarvamSpeakerGender = "Male" | "Female";
 
 /**
- * Verified bulbul:v4-flash persona speaker IDs copied verbatim from Sarvam's
- * Voices and Best Practices docs (Dec 2026). Do not add unverified names.
- * Note: bn-IN and kn-IN fall back to shubh_enhi_companion until a native voice
- * is selected from the Sarvam Voices catalog.
+ * Allowed 11-language set for Pitaara's voice translation pipeline.
  */
-export const DEFAULT_TTS_SPEAKER = "shubh_enhi_companion";
+export function isAllowedPipelineLanguage(
+  code: string | null | undefined
+): code is SarvamTtsLanguage {
+  if (!code) return false;
+  return (SUPPORTED_TTS_LANGUAGES as readonly string[]).includes(code.trim());
+}
+
+/**
+ * Default bulbul:v3 speaker ("shubh", lowercase per Sarvam docs).
+ */
+export const DEFAULT_TTS_SPEAKER = "shubh";
+
+export const VERIFIED_BULBUL_V3_SPEAKERS = new Set([
+  "shubh",
+  "aditya",
+  "ritu",
+  "priya",
+  "neha",
+  "rahul",
+  "pooja",
+  "rohan",
+  "simran",
+  "kavya",
+  "amit",
+  "dev",
+  "ishita",
+  "shreya",
+  "ratan",
+  "varun",
+  "manan",
+  "sumit",
+  "roopa",
+  "kabir",
+  "aayan",
+  "ashutosh",
+  "advait",
+  "anand",
+  "tanya",
+  "tarun",
+  "sunny",
+  "mani",
+  "gokul",
+  "vijay",
+  "shruti",
+  "suhani",
+  "mohit",
+  "kavitha",
+  "rehan",
+  "soham",
+  "rupali",
+]);
 
 export const VERIFIED_SPEAKERS_BY_LANGUAGE: Partial<
   Record<SarvamTtsLanguage, { default: string; male?: string; female?: string }>
 > = {
-  "en-IN": {
-    default: "sanchita_en_companion",
-    female: "sanchita_en_companion",
-    male: "dev_en_conversational",
-  },
-  "hi-IN": {
-    default: "roopa_hi_companion",
-    female: "roopa_hi_companion",
-    male: "shubh_hi_customer",
-  },
-  "gu-IN": {
-    default: "pooja_gu_conversational",
-    female: "pooja_gu_conversational",
-  },
-  "ml-IN": {
-    default: "sreejith_ml_customer",
-    male: "sreejith_ml_customer",
-  },
-  "mr-IN": {
-    default: "neha_mr_narration",
-    female: "neha_mr_narration",
-    male: "soham_mr_narration",
-  },
-  "od-IN": {
-    // Odia speaker IDs use the "or" tag, while language_code is "od-IN".
-    default: "ipsita_or_customer",
-    female: "ipsita_or_customer",
-  },
-  "pa-IN": {
-    default: "anand_pa_customer",
-    male: "anand_pa_customer",
-  },
-  "ta-IN": {
-    default: "gokul_ta_narration",
-    male: "gokul_ta_narration",
-  },
-  "te-IN": {
-    default: "kavitha_te_conversation",
-    female: "kavitha_te_conversation",
-  },
+  "en-IN": { default: "shubh", male: "shubh", female: "priya" },
+  "hi-IN": { default: "shubh", male: "shubh", female: "roopa" },
+  "bn-IN": { default: "shubh", male: "shubh", female: "rupali" },
+  "gu-IN": { default: "shubh", male: "shubh", female: "pooja" },
+  "kn-IN": { default: "shubh", male: "shubh", female: "kavya" },
+  "ml-IN": { default: "shubh", male: "shubh", female: "shruti" },
+  "mr-IN": { default: "shubh", male: "soham", female: "neha" },
+  "od-IN": { default: "shubh", male: "shubh", female: "priya" },
+  "pa-IN": { default: "shubh", male: "anand", female: "simran" },
+  "ta-IN": { default: "shubh", male: "gokul", female: "kavitha" },
+  "te-IN": { default: "shubh", male: "shubh", female: "kavitha" },
 };
 
 export function normalizeSpeakerGender(
@@ -168,7 +188,7 @@ export function pickDefaultSpeaker(
   gender?: string | null
 ): string {
   const custom = preferredVoiceId?.trim().toLowerCase();
-  if (custom) return custom;
+  if (custom && VERIFIED_BULBUL_V3_SPEAKERS.has(custom)) return custom;
 
   const entry = VERIFIED_SPEAKERS_BY_LANGUAGE[languageCode];
   if (!entry) return DEFAULT_TTS_SPEAKER;
@@ -176,7 +196,7 @@ export function pickDefaultSpeaker(
   const normalizedGender = normalizeSpeakerGender(gender);
   if (normalizedGender === "Male" && entry.male) return entry.male;
   if (normalizedGender === "Female" && entry.female) return entry.female;
-  return entry.default;
+  return entry.default || DEFAULT_TTS_SPEAKER;
 }
 
 export function mapStyleToMayuraMode(style: string): MayuraMode {

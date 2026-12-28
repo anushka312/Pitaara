@@ -20,6 +20,29 @@ export const DEFAULT_RECAP_DAY: RecapDay = "sunday";
 export const DEFAULT_RECAP_TIME = "18:00:00";
 export const DEFAULT_TIMEZONE = "Asia/Kolkata";
 
+export const RECAP_DAY_OPTIONS: ReadonlyArray<{ value: RecapDay; label: string }> = [
+  { value: "sunday", label: "Sunday" },
+  { value: "monday", label: "Monday" },
+  { value: "tuesday", label: "Tuesday" },
+  { value: "wednesday", label: "Wednesday" },
+  { value: "thursday", label: "Thursday" },
+  { value: "friday", label: "Friday" },
+  { value: "saturday", label: "Saturday" },
+];
+
+export const COMMON_TIMEZONES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST)" },
+  { value: "Asia/Dubai", label: "Asia/Dubai (GST)" },
+  { value: "Asia/Singapore", label: "Asia/Singapore (SGT)" },
+  { value: "Europe/London", label: "Europe/London (UK)" },
+  { value: "Europe/Berlin", label: "Europe/Berlin (CET)" },
+  { value: "America/New_York", label: "America/New_York (ET)" },
+  { value: "America/Chicago", label: "America/Chicago (CT)" },
+  { value: "America/Los_Angeles", label: "America/Los_Angeles (PT)" },
+  { value: "Australia/Sydney", label: "Australia/Sydney (AET)" },
+  { value: "UTC", label: "UTC" },
+];
+
 export function isCircleType(value: unknown): value is CircleType {
   return (
     typeof value === "string" &&

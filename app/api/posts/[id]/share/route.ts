@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import { requireApiProfile } from "@/lib/auth/server";
 import { getNextReleaseAt } from "@/lib/circles";
 import { getJoinedCircle } from "@/lib/circles-server";
+import { isAllowedPipelineLanguage } from "@/lib/sarvam";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidUuid } from "@/lib/validation";
+import {
+  runVoiceTranslationPipeline,
+  updatePostTranslationState,
+} from "@/lib/voice-pipeline";
 
 /**
  * POST /api/posts/[id]/share
@@ -11,6 +16,9 @@ import { isValidUuid } from "@/lib/validation";
  * - For delivery = "now": release_at stays null (visible immediately).
  * - For delivery = "recap": sets release_at to the circle's next recap day/time
  *   in its timezone (hidden from everyone else until then, with no cron job).
+ * - For voice posts: runs the server-side Sarvam translation pipeline for each
+ *   receiver's preferred language and marks the message "ready" (or "unavailable"
+ *   with original audio preserved — never loses a message).
  */
 export async function POST(
   _request: Request,
@@ -85,8 +93,67 @@ export async function POST(
     );
   }
 
+  let translationUnavailable = false;
+  let translationStatus: "none" | "processing" | "ready" | "unavailable" = "none";
+
+  // Trigger voice message translation pipeline for receivers' preferred languages
+  if (shared.kind === "voice" && (shared.audio_path || shared.original_text)) {
+    translationStatus = "processing";
+    await updatePostTranslationState(admin, id, {
+      translation_status: "processing",
+      translation_error: null,
+    });
+
+    const { data: members } = await admin
+      .from("circle_members")
+      .select("user_id")
+      .eq("circle_id", post.circle_id as string)
+      .neq("user_id", auth.profile.id);
+
+    const receiverIds = (members ?? []).map((m) => m.user_id as string);
+    if (receiverIds.length > 0) {
+      const { data: receivers } = await admin
+        .from("users")
+        .select("id, language")
+        .in("id", receiverIds);
+
+      const targetLanguages = Array.from(
+        new Set(
+          (receivers ?? [])
+            .map((r) => (r.language as string | null) ?? "en-IN")
+            .filter((lang) => isAllowedPipelineLanguage(lang))
+        )
+      );
+
+      for (const targetLang of targetLanguages) {
+        const result = await runVoiceTranslationPipeline({
+          postId: id,
+          targetLanguage: targetLang,
+        });
+        if (result.translationUnavailable) {
+          translationUnavailable = true;
+        }
+      }
+      translationStatus = translationUnavailable ? "unavailable" : "ready";
+    } else {
+      translationStatus = "ready";
+      await updatePostTranslationState(admin, id, {
+        translation_status: "ready",
+        translation_error: null,
+      });
+    }
+  }
+
+  const { data: finalPost } = await admin
+    .from("posts")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
   return NextResponse.json({
-    post: shared,
+    post: finalPost ?? shared,
     scheduled_for: releaseAt,
+    translation_status: translationStatus,
+    translation_unavailable: translationUnavailable,
   });
 }
