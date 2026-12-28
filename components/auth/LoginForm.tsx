@@ -8,6 +8,10 @@ import { Message } from "@/components/Message";
 import { PitaaraLogoMark } from "@/components/PitaaraArt";
 import { useI18n } from "@/components/I18nProvider";
 import { createClient } from "@/lib/supabase/client";
+import {
+  isFirebaseGoogleConfigured,
+  signInWithFirebaseGoogle,
+} from "@/lib/firebase/client";
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "@/lib/auth/errors";
 
 /**
@@ -77,6 +81,28 @@ export function LoginForm({
     setInfo(null);
     setGoogleLoading(true);
     try {
+      if (isFirebaseGoogleConfigured()) {
+        const idToken = await signInWithFirebaseGoogle();
+        const res = await fetch("/api/auth/firebase-google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id_token: idToken, next: nextPath ?? undefined }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          redirect_to?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          setError(data.error ?? "Could not complete Google login. Please try again.");
+          setGoogleLoading(false);
+          return;
+        }
+        router.push(data.redirect_to ?? "/home");
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
       const callbackUrl = nextPath
         ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
@@ -89,8 +115,16 @@ export function LoginForm({
         setError(friendlyAuthError(oauthError, "Could not start Google login."));
         setGoogleLoading(false);
       }
-    } catch {
-      setError("Could not start Google login. Please check your Supabase setup.");
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setGoogleLoading(false);
+        return;
+      }
+      setError("Could not start Google login. Please check your Firebase or Supabase setup.");
       setGoogleLoading(false);
     }
   }
