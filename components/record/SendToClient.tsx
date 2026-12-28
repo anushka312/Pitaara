@@ -117,13 +117,26 @@ export function SendToClient({
       }));
   }, [circles]);
 
+  const isRecapMode = delivery === "recap";
+
   const query = search.trim().toLowerCase();
-  const filteredFriends = directCircles.filter(
-    (f) => !query || f.label.toLowerCase().includes(query)
-  );
+  const filteredFriends = isRecapMode
+    ? []
+    : directCircles.filter(
+        (f) => !query || f.label.toLowerCase().includes(query)
+      );
   const filteredGroups = groupCircles.filter(
     (g) => !query || g.label.toLowerCase().includes(query)
   );
+
+  function handleDeliveryChange(next: "now" | "recap") {
+    setDelivery(next);
+    setError(null);
+    if (next === "recap") {
+      const groupIdSet = new Set(groupCircles.map((g) => g.id));
+      setSelectedIds((prev) => prev.filter((id) => groupIdSet.has(id)));
+    }
+  }
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) =>
@@ -236,7 +249,7 @@ export function SendToClient({
         <SegmentedToggle
           ariaLabel="Delivery mode"
           value={delivery}
-          onChange={setDelivery}
+          onChange={handleDeliveryChange}
           options={[
             { value: "now", label: t.sendNowOption },
             { value: "recap", label: t.putInPitaaraOption },
@@ -258,6 +271,13 @@ export function SendToClient({
 
         {loading ? (
           <p className="py-10 text-center text-[14px] text-[#554D52]">{t.loading}</p>
+        ) : isRecapMode && groupCircles.length === 0 ? (
+          <div className="pitaara-card space-y-3 p-5 text-center">
+            <p className="text-[14px] text-[#554D52]">{t.noGroupsYet}</p>
+            <Link href="/people/create-group" className="block">
+              <BigButton>{t.createGroup}</BigButton>
+            </Link>
+          </div>
         ) : circles.length === 0 ? (
           <div className="pitaara-card space-y-3 p-5 text-center">
             <p className="text-[14px] text-[#554D52]">{t.noFriendsYet}</p>

@@ -179,6 +179,49 @@ export function HomeFeedClient({
     });
   }, [featuredCircle, recapGroups, t.sealedLabel, totalWaiting]);
 
+  // One row per person/circle in "Sent to you now" (latest message per conversation)
+  const latestChats = useMemo(() => {
+    const seenCircles = new Set<string>();
+    const items: Array<{
+      post: PostItem;
+      displayName: string;
+      photoUrl: string | null;
+      profileUsername: string | null;
+    }> = [];
+
+    for (const post of posts) {
+      if (seenCircles.has(post.circle_id)) continue;
+      seenCircles.add(post.circle_id);
+
+      const circle = circles.find((c) => c.id === post.circle_id);
+      const isDirect = circle?.type === "direct" || post.circle?.type === "direct";
+      const otherMember = isDirect
+        ? circle?.members.find((m) => m.user_id !== myUserId) ?? circle?.members[0] ?? null
+        : null;
+
+      const displayName = isDirect
+        ? otherMember?.name || (post.sender?.id !== myUserId ? post.sender?.name : null) || "Friend"
+        : post.circle?.name || circle?.name || (post.sender?.id === myUserId ? "You" : post.sender?.name ?? "Group");
+
+      const photoUrl = isDirect
+        ? otherMember?.photo_url ?? (post.sender?.id !== myUserId ? post.sender?.photo_url ?? null : null)
+        : post.sender?.id !== myUserId
+        ? post.sender?.photo_url ?? null
+        : null;
+
+      const profileUsername = isDirect
+        ? otherMember?.username ?? (post.sender?.id !== myUserId ? post.sender?.username ?? null : null)
+        : post.sender?.id !== myUserId
+        ? post.sender?.username ?? null
+        : null;
+
+      items.push({ post, displayName, photoUrl, profileUsername });
+      if (items.length >= 3) break;
+    }
+
+    return items;
+  }, [circles, myUserId, posts]);
+
   // Direct friends to nudge in "Haven't talked lately"
   const catchUpFriends = useMemo(() => {
     return circles
@@ -296,38 +339,39 @@ export function HomeFeedClient({
             </div>
           ))}
         </div>
-      ) : posts.length === 0 ? (
+      ) : latestChats.length === 0 ? (
         <div className="pitaara-card px-4 py-6 text-center text-[14px] text-[#554D52]">
           {t.noChatsYet}
         </div>
       ) : (
         <div className="pitaara-card overflow-hidden">
-          {posts.slice(0, 3).map((post, idx) => {
-            const displayName =
-              post.sender?.id === myUserId ? "You" : post.sender?.name ?? "Member";
+          {latestChats.map(({ post, displayName, photoUrl, profileUsername }, idx) => {
+            const snippet = post.original_text || "Voice moment";
+            const previewText =
+              post.sender?.id === myUserId ? `You: ${snippet}` : snippet;
             return (
               <div
-                key={post.id}
+                key={post.circle_id}
                 className={`flex min-h-[68px] items-center gap-3 px-[14px] ${
                   idx > 0 ? "border-t border-[#F1E6D6]" : ""
                 }`}
               >
                 <button
                   type="button"
-                  onClick={() => post.sender?.username && openProfile(post.sender.username)}
+                  onClick={() => profileUsername && openProfile(profileUsername)}
                   aria-label={`Open ${displayName}’s profile`}
                   className="flex-none cursor-pointer border-0 bg-transparent p-0"
                 >
                   <AvatarCircle
                     name={displayName}
-                    photoUrl={post.sender?.photo_url}
+                    photoUrl={photoUrl}
                     size="md"
                   />
                 </button>
                 <div className="min-w-0 flex-1 leading-[1.45]">
                   <button
                     type="button"
-                    onClick={() => post.sender?.username && openProfile(post.sender.username)}
+                    onClick={() => profileUsername && openProfile(profileUsername)}
                     className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-semibold text-[#1F1A1D]"
                   >
                     {displayName}
@@ -336,7 +380,7 @@ export function HomeFeedClient({
                     href={`/chat/${post.circle_id}`}
                     className="block truncate text-[13px] text-[#554D52]"
                   >
-                    {post.original_text || "Voice moment"}
+                    {previewText}
                   </Link>
                 </div>
                 {post.audio_url ? (

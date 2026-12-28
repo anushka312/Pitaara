@@ -51,7 +51,8 @@ export function AudioPlayer({
     setDuration(fallbackDuration ?? 0);
   }
 
-  function togglePlay() {
+  function togglePlay(e?: React.MouseEvent<HTMLButtonElement>) {
+    e?.stopPropagation();
     const el = audioRef.current;
     if (!el) return;
     if (playing) {
@@ -83,6 +84,7 @@ export function AudioPlayer({
 
   return (
     <div
+      onClick={(e) => e.stopPropagation()}
       className={`inline-flex items-center gap-3 ${
         variant === "waveform" ? "w-full" : ""
       } ${className}`}
@@ -140,6 +142,7 @@ export function AudioPlayer({
             aria-valuenow={Math.round(currentTime)}
             tabIndex={0}
             onClick={(e) => {
+              e.stopPropagation();
               const rect = e.currentTarget.getBoundingClientRect();
               if (rect.width > 0) seekToRatio((e.clientX - rect.left) / rect.width);
             }}

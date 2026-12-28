@@ -32,6 +32,12 @@ export async function GET(request: Request) {
         { status: 403 }
       );
     }
+    if (joined.circle.type === "direct") {
+      return NextResponse.json(
+        { error: "Pitaara weekly boxes are only available for groups, not direct chats." },
+        { status: 400 }
+      );
+    }
     targetCircleIds = [circleId];
   } else {
     targetCircleIds = await getJoinedCircleIds(auth.profile.id);
@@ -48,22 +54,32 @@ export async function GET(request: Request) {
   const admin = createAdminClient();
   const nowMs = Date.now();
 
-  const [{ data: circleRows }, { data: recapPosts, error: postsError }] =
-    await Promise.all([
-      admin
-        .from("circles")
-        .select("id, name, type, invite_code, created_by, recap_day, recap_time, timezone")
-        .in("id", targetCircleIds),
-      admin
-        .from("posts")
-        .select("*")
-        .in("circle_id", targetCircleIds)
-        .eq("delivery", "recap")
-        .eq("status", "shared")
-        .not("release_at", "is", null)
-        .order("release_at", { ascending: false })
-        .order("created_at", { ascending: true }),
-    ]);
+  const { data: circleRows } = await admin
+    .from("circles")
+    .select("id, name, type, invite_code, created_by, recap_day, recap_time, timezone")
+    .in("id", targetCircleIds)
+    .neq("type", "direct");
+
+  const groupCircles = (circleRows ?? []) as Circle[];
+  const groupCircleIds = groupCircles.map((c) => c.id);
+  if (groupCircleIds.length === 0) {
+    return NextResponse.json({
+      opened_at: null,
+      circle_id: circleId,
+      groups: [],
+      circles: [],
+    });
+  }
+
+  const { data: recapPosts, error: postsError } = await admin
+    .from("posts")
+    .select("*")
+    .in("circle_id", groupCircleIds)
+    .eq("delivery", "recap")
+    .eq("status", "shared")
+    .not("release_at", "is", null)
+    .order("release_at", { ascending: false })
+    .order("created_at", { ascending: true });
 
   if (postsError) {
     console.error("GET /api/recap error:", postsError.message);
@@ -82,7 +98,7 @@ export async function GET(request: Request) {
   );
 
   // Build sealed box summaries per circle (counts & next opening time only — never unreleased content)
-  const circlesSummary = ((circleRows ?? []) as Circle[]).map((circle) => {
+  const circlesSummary = groupCircles.map((circle) => {
     const waitingForCircle = waitingPosts.filter((p) => p.circle_id === circle.id);
     const openedForCircle = openedPosts.filter((p) => p.circle_id === circle.id);
     const nextReleaseAt =
@@ -128,26 +144,71 @@ export async function GET(request: Request) {
   const boxCircleIds = Array.from(new Set(latestBoxPosts.map((p) => p.circle_id)));
 
   const boxPostIds = latestBoxPosts.map((p) => p.id);
+  const viewerLanguage = auth.profile.language || "en-IN";
 
-  const [{ data: senders }, { data: saveRows }] = await Promise.all([
-    admin.from("users").select("id, name, username, phone, photo_path").in("id", senderIds),
-    admin
-      .from("saves")
-      .select("post_id")
-      .eq("user_id", auth.profile.id)
-      .in("post_id", boxPostIds),
-  ]);
+  const [{ data: senders }, { data: saveRows }, { data: translationRows }] =
+    await Promise.all([
+      admin.from("users").select("id, name, username, phone, photo_path").in("id", senderIds),
+      admin
+        .from("saves")
+        .select("post_id")
+        .eq("user_id", auth.profile.id)
+        .in("post_id", boxPostIds),
+      admin
+        .from("translations")
+        .select("post_id, language, style, speech_pace, text, audio_path")
+        .in("post_id", boxPostIds)
+        .eq("language", viewerLanguage),
+    ]);
+
+  const bestTranslationByPost = new Map<
+    string,
+    {
+      language: string;
+      speech_pace: number;
+      text: string;
+      audio_path: string | null;
+    }
+  >();
+
+  for (const row of translationRows ?? []) {
+    const pid = row.post_id as string;
+    const text = (row.text as string | null) ?? "";
+    if (!text.trim()) continue;
+    const candidate = {
+      language: (row.language as string) || viewerLanguage,
+      speech_pace: Number(row.speech_pace ?? 1.0),
+      text,
+      audio_path: (row.audio_path as string | null) ?? null,
+    };
+    const existing = bestTranslationByPost.get(pid);
+    if (!existing) {
+      bestTranslationByPost.set(pid, candidate);
+      continue;
+    }
+    const existingHasAudio = Boolean(existing.audio_path);
+    const candidateHasAudio = Boolean(candidate.audio_path);
+    const existingIsNormal = existing.speech_pace === 1.0;
+    const candidateIsNormal = candidate.speech_pace === 1.0;
+    if (
+      (!existingHasAudio && candidateHasAudio) ||
+      (existingHasAudio === candidateHasAudio && !existingIsNormal && candidateIsNormal)
+    ) {
+      bestTranslationByPost.set(pid, candidate);
+    }
+  }
 
   const signedMap = await createSignedMediaUrls([
     ...latestBoxPosts.flatMap((p) => [p.audio_path, p.photo_path]),
     ...(senders ?? []).map((s) => (s.photo_path as string | null) ?? null),
+    ...Array.from(bestTranslationByPost.values()).map((tr) => tr.audio_path),
   ]);
 
   const savedSet = new Set((saveRows ?? []).map((s) => s.post_id as string));
 
   const senderMap = new Map((senders ?? []).map((s) => [s.id as string, s]));
   const circleMap = new Map(
-    ((circleRows ?? []) as Circle[])
+    groupCircles
       .filter((c) => boxCircleIds.includes(c.id))
       .map((c) => [c.id, c])
   );
@@ -186,6 +247,10 @@ export async function GET(request: Request) {
           photo_url: null,
         };
     const circle = circleMap.get(post.circle_id);
+    const cachedTranslation = bestTranslationByPost.get(post.id) ?? null;
+    const translatedAudioUrl = cachedTranslation?.audio_path
+      ? signedMap.get(cachedTranslation.audio_path) ?? null
+      : null;
 
     const hydratedPost = {
       ...post,
@@ -198,6 +263,16 @@ export async function GET(request: Request) {
       reply_preview: null,
       audio_url: post.audio_path ? signedMap.get(post.audio_path) ?? null : null,
       photo_url: post.photo_path ? signedMap.get(post.photo_path) ?? null : null,
+      translation:
+        cachedTranslation && (translatedAudioUrl || post.kind === "text")
+          ? {
+              text: cachedTranslation.text,
+              audio_url: translatedAudioUrl,
+              language: cachedTranslation.language,
+              speech_pace: cachedTranslation.speech_pace,
+              cached: true,
+            }
+          : null,
     };
 
     const existingGroup = groupMap.get(sender.id);
@@ -250,6 +325,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "You must be a joined member of this circle." },
       { status: 403 }
+    );
+  }
+
+  if (joined.circle.type === "direct") {
+    return NextResponse.json(
+      { error: "Pitaara weekly boxes are only available for groups, not direct chats." },
+      { status: 400 }
     );
   }
 

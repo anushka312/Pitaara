@@ -3,7 +3,7 @@ import { SUPPORTED_TTS_LANGUAGES, type SarvamTtsLanguage } from "@/lib/sarvam-he
 export type UiLang = SarvamTtsLanguage;
 
 export const UI_LANG_COOKIE = "pitaara_ui_lang";
-export const UI_PACK_STORAGE_PREFIX = "pitaara_ui_pack_v2:";
+export const UI_PACK_STORAGE_PREFIX = "pitaara_ui_pack_v4:";
 
 export interface UiLanguageMeta {
   code: UiLang;
@@ -113,10 +113,12 @@ export const EN_STRINGS = {
   thisWeeksPitaara: "This week’s Pitaara",
   momentsInside: "{n} moments inside",
   momentsWaiting: "{n} moments waiting",
-  parchisReady: "{n} parchis ready",
+  parchisReady: "{n} notes ready",
+  noteCountSingular: "note",
+  noteCountPlural: "notes",
   opensLabel: "Opens {when}",
   noWaitingMoments: "Add your first moment for the weekly box",
-  dropYourParchi: "Drop your parchi",
+  dropYourParchi: "Drop your note",
   sentToYouNow: "Sent to you now",
   seeAll: "See all",
   haventTalkedLately: "Haven’t talked lately",
@@ -173,7 +175,7 @@ export const EN_STRINGS = {
   addFriend: "Add a person",
   searchByUsername: "Search by username",
   noFamilyNeeded: "No family needed",
-  twoPeopleCanChat: "Two people can chat, reply and share a weekly box.",
+  twoPeopleCanChat: "Two people can chat and reply directly.",
   shareInviteLink: "Share invite link",
   createGroup: "Create a group",
   newGroup: "New group",
@@ -216,7 +218,7 @@ export const EN_STRINGS = {
   addMoment: "Add a moment",
   openNowDemo: "Open now (demo)",
   opening: "Opening…",
-  kholoYourWeek: "Kholo! Your week is here",
+  kholoYourWeek: "Open! Your week is here",
   openThePitaara: "Open the Pitaara",
   thisWeek: "This week",
   openThisMoment: "Open this moment",
@@ -324,6 +326,8 @@ export const HI_STRINGS: UiStringMap = {
   momentsInside: "{n} यादें अंदर हैं",
   momentsWaiting: "{n} यादें इंतज़ार में हैं",
   parchisReady: "{n} पर्चियाँ तैयार हैं",
+  noteCountSingular: "पर्ची",
+  noteCountPlural: "पर्चियाँ",
   opensLabel: "खुलेगा {when}",
   noWaitingMoments: "साप्ताहिक पिटारे में पहली याद जोड़ें",
   dropYourParchi: "अपनी पर्ची डालें",
@@ -379,7 +383,7 @@ export const HI_STRINGS: UiStringMap = {
   addFriend: "नया व्यक्ति जोड़ें",
   searchByUsername: "यूज़रनेम से खोजें",
   noFamilyNeeded: "परिवार ज़रूरी नहीं",
-  twoPeopleCanChat: "दो लोग भी चैट, जवाब और साप्ताहिक बॉक्स शेयर कर सकते हैं।",
+  twoPeopleCanChat: "दो लोग सीधे चैट और जवाब भेज सकते हैं।",
   shareInviteLink: "इनवाइट लिंक शेयर करें",
   createGroup: "नया ग्रुप बनाएँ",
   newGroup: "नया ग्रुप",

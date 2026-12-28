@@ -135,7 +135,14 @@ export function RecordClient() {
         Circle or chat
         <select
           value={circleId}
-          onChange={(e) => setCircleId(e.target.value)}
+          onChange={(e) => {
+            const nextId = e.target.value;
+            setCircleId(nextId);
+            const nextCircle = circles.find((c) => c.id === nextId);
+            if (nextCircle?.type === "direct" && delivery === "recap") {
+              setDelivery("now");
+            }
+          }}
           className="pitaara-input h-[50px] px-[14px] text-[15px]"
         >
           {circles.map((c) => (
@@ -186,15 +193,17 @@ export function RecordClient() {
         />
       </div>
 
-      <SegmentedToggle
-        ariaLabel="Delivery mode"
-        value={delivery}
-        onChange={setDelivery}
-        options={[
-          { value: "now", label: "Send now" },
-          { value: "recap", label: "Weekly box" },
-        ]}
-      />
+      {circles.find((c) => c.id === circleId)?.type !== "direct" ? (
+        <SegmentedToggle
+          ariaLabel="Delivery mode"
+          value={delivery}
+          onChange={setDelivery}
+          options={[
+            { value: "now", label: "Send now" },
+            { value: "recap", label: "Weekly box" },
+          ]}
+        />
+      ) : null}
 
       <BigButton type="submit" disabled={saving || circles.length === 0}>
         {saving ? "Saving draft…" : "Save draft"}

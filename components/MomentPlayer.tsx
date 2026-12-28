@@ -87,14 +87,19 @@ export function MomentPlayer({
 }) {
   const { lang, t } = useI18n();
   const { openProfile } = useProfileSheet();
-  const [mode, setMode] = useState<"translated" | "original" | "slower">(
-    isTranslated ? "translated" : "original"
-  );
+  const [slowerPostId, setSlowerPostId] = useState<string | null>(null);
   const [progressRatio, setProgressRatio] = useState(0);
   const post = posts[postIndex] ?? posts[0];
   const telHref = sanitizeTelHref(senderPhone);
   const firstName = senderName.split(/\s+/)[0] || senderName;
   const activeLangMeta = getUiLanguageMeta(lang);
+
+  const mode: "translated" | "original" | "slower" =
+    isTranslated && slowerPostId === post?.id
+      ? "slower"
+      : isTranslated
+      ? "translated"
+      : "original";
 
   const sentences = useMemo(
     () => (activeText ? splitIntoSentences(activeText) : []),
@@ -107,12 +112,14 @@ export function MomentPlayer({
   }, [activeAudioUrl, progressRatio, sentences.length]);
 
   const handleModeChange = (next: "translated" | "original" | "slower") => {
-    setMode(next);
     if (next === "translated") {
+      setSlowerPostId(null);
       onShowTranslated();
     } else if (next === "original") {
+      setSlowerPostId(null);
       onShowOriginal();
     } else if (next === "slower") {
+      setSlowerPostId(post?.id ?? null);
       onShowSlower?.();
     }
   };

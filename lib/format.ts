@@ -91,7 +91,7 @@ export function deriveShortTeaserTitle(
   }
   if (hasPhoto) return "New photo";
   if (kind === "voice") return "Voice note";
-  return "New parchi";
+  return "New note";
 }
 
 export function splitIntoSentences(text: string): string[] {

@@ -58,6 +58,13 @@ export async function POST(
     );
   }
 
+  if (post.delivery === "recap" && joined.circle.type === "direct") {
+    return NextResponse.json(
+      { error: "Pitaara weekly boxes are only available for groups, not direct chats." },
+      { status: 400 }
+    );
+  }
+
   if (post.status === "shared") {
     return NextResponse.json({ post, already_shared: true });
   }

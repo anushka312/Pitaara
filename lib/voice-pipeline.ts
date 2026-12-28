@@ -287,7 +287,7 @@ export async function runVoiceTranslationPipeline({
   if (cachedMatch && cachedMatch.text) {
     const cachedAudioPath = (cachedMatch.audio_path as string | null) ?? null;
     const cachedAudioUrl = await createSignedMediaUrl(cachedAudioPath);
-    if (cachedAudioUrl || !cachedAudioPath) {
+    if (cachedAudioUrl) {
       await updatePostTranslationState(admin, postId, {
         translation_status: "ready",
         translation_error: null,
@@ -301,7 +301,7 @@ export async function runVoiceTranslationPipeline({
         transcript,
         translatedText: cachedMatch.text as string,
         audioPath: cachedAudioPath,
-        audioUrl: cachedAudioUrl ?? originalAudioUrl,
+        audioUrl: cachedAudioUrl,
         model: null,
         speaker: DEFAULT_TTS_SPEAKER,
         translationUnavailable: false,
@@ -309,6 +309,7 @@ export async function runVoiceTranslationPipeline({
         warning: null,
       };
     }
+    // If cached row had no audio_path (or storage file missing), fall through to regenerate TTS.
   }
 
   // Step 5: Translate via POST /translate (mayura:v1 modern-colloquial or sarvam-translate:v1 formal-only)
