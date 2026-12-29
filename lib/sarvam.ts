@@ -420,14 +420,16 @@ export async function simplifyJargon({
         { role: "system", content: systemPrompt },
         { role: "user", content: trimmed },
       ],
-      reasoning_effort: null,
-      temperature: 0.2,
+      reasoning_effort: "none",
+      temperature: 0.3,
       max_tokens: 1024,
     }),
   });
 
   if (!response.ok) {
-    const { message, requestId } = parseErrorBody(await response.text());
+    const rawError = await response.text();
+    console.error(`[sarvam] step=simplifyJargon status=${response.status} body=${rawError}`);
+    const { message, requestId } = parseErrorBody(rawError);
     throw friendlySarvamError(response.status, message, requestId);
   }
 
@@ -449,6 +451,11 @@ export async function simplifyJargon({
       data.id
     );
   }
+
+  const changed = simplified.replace(/\s+/g, " ") !== trimmed.replace(/\s+/g, " ");
+  console.info(
+    `[sarvam] step=simplifyJargon target=${targetLanguage} changed=${changed} before=${JSON.stringify(trimmed.slice(0, 120))} after=${JSON.stringify(simplified.slice(0, 120))}`
+  );
 
   return {
     requestId: data.id ?? null,

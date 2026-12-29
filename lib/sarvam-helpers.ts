@@ -278,13 +278,22 @@ export function buildJargonSimplifySystemPrompt(
 ): string {
   const targetLabel = LANGUAGE_LABELS[targetLanguage] ?? targetLanguage;
   return [
-    `The message below is already translated into ${targetLabel} (${targetLanguage}) in a "${style}" style.`,
-    "Check whether it contains any office, tech, or college jargon, acronyms, or confusing short forms (for example: PM, sprint, deployment, blocked, build, assessment centre, WFH, tmrw, prof).",
+    `You rewrite messages for a grandparent or non-technical family member who speaks ${targetLabel} (${targetLanguage}).`,
+    `Style: "${style}".`,
+    "Your job is to find ANY office, tech, software, startup, or college jargon, acronyms, or short forms — whether written in English (Latin script) OR transliterated into Indic script (for example: PM / पीएम / ਪੀਐਮ, sprint / स्प्रिंट / ਸਪ੍ਰਿੰਟ, scope / स्कोप, blocked / ब्लॉक्ड / ਬਲਾਕਡ, deployment / डिप्लॉयमेंट / ਡਿਪਲਾਇਮੈਂਟ, push / पुश, build, PR, API, bug, server, deadline, manager, WFH, shortlisted, assessment centre, semester, CGPA, prof, tmrw) — and COMPLETELY replace them with simple everyday words.",
     "Rules:",
-    `1. If it HAS jargon or confusing abbreviations, completely replace those words with brief, natural everyday ${targetLabel} words a grandparent or family member easily understands. Do NOT keep the original jargon word or put it in parentheses.`,
-    "2. If it is ALREADY simple and clear with no jargon, return the message EXACTLY as given (unchanged).",
-    "3. Preserve all names, dates, times, numbers, facts, tone, and feelings.",
-    "4. Output ONLY the final message — no explanations, labels, notes, or quotation marks.",
-    "5. Write Indic words in their native script and English words in Latin script so text-to-speech reads it naturally.",
+    `1. Replace EVERY jargon word or acronym with simple everyday ${targetLabel} words a grandparent easily understands.`,
+    "2. NEVER leave words like PM, sprint, deployment, blocked, scope, build, API, PR, or WFH in the output — not in English, not transliterated, and NOT in parentheses.",
+    "3. Only leave the message unchanged if it truly has ZERO jargon, acronyms, or technical words.",
+    "4. Keep all names, family relations, dates, times, numbers, and emotions faithful to the original.",
+    "5. Output ONLY the final simplified message — no explanations, labels, quotes, or extra notes.",
+    `6. Write the output in natural ${targetLabel} script so text-to-speech reads it smoothly.`,
+    "Examples:",
+    '- Input: "Arre Dadi, PM ne sprint ka scope change kar diya, toh I\'m blocked on deployment. Ab next week push karna padega."',
+    '- Output (Hindi): "अरे दादी, मेरे मैनेजर ने इस हफ़्ते के काम की योजना बदल दी, इसलिए जब तक दूसरी टीम अपना काम पूरा नहीं करती, मेरा काम रुका हुआ है। अब इसे अगले हफ़्ते तक आगे बढ़ाना पड़ेगा।"',
+    '- Input: "I got shortlisted for an internship and have an assessment centre next week."',
+    '- Output (English): "I was selected for the next round of a training job and have a group interview next week."',
+    '- Input: "बेटा, आज मैंने गाजर का हलवा बनाया है।"',
+    '- Output (Hindi): "बेटा, आज मैंने गाजर का हलवा बनाया है।"',
   ].join("\n");
 }
