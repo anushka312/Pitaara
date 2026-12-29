@@ -1,18 +1,24 @@
 import { NextResponse } from "next/server";
-import { DEMO_PRIMARY_EMAIL, resetAndSeedDemoData } from "@/lib/demo/seed";
+import {
+  DEMO_PRIMARY_EMAIL,
+  ensureDemoSetup,
+  resetAndSeedDemoData,
+} from "@/lib/demo/seed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
  * GET /demo
- * Automatically resets & re-seeds the dummy demo accounts/conversations
- * (pass ?reset=0 to resume without resetting), signs the visitor into the
- * primary demo account via a real Supabase SSR session cookie, and redirects
- * to /home.
+ * Ensures the 4 demo people and their empty circles exist (preserving any
+ * messages, saves, and profile pics you added), signs in as the primary
+ * demo account via a real Supabase SSR session cookie, and redirects to /home.
+ *
+ * Pass ?reset=1 if you explicitly want to wipe demo posts/saves/circles back
+ * to the 4 empty people & circles.
  */
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
-  const shouldReset = searchParams.get("reset") !== "0";
+  const shouldReset = searchParams.get("reset") === "1";
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const message = encodeURIComponent(
@@ -25,10 +31,12 @@ export async function GET(request: Request) {
 
   try {
     if (shouldReset) {
-      await resetAndSeedDemoData(admin);
+      await resetAndSeedDemoData(admin, origin);
+    } else {
+      await ensureDemoSetup(admin, origin);
     }
   } catch (err) {
-    console.error("[demo] resetAndSeedDemoData failed:", err);
+    console.error("[demo] setup failed:", err);
     const message = encodeURIComponent(
       "Could not prepare the demo account right now. Please try again."
     );
