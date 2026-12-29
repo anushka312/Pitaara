@@ -322,32 +322,12 @@ export async function runVoiceTranslationPipeline({
     };
   }
 
-  // Step 4: Receiver preferred language matches KNOWN detected language -> deliver original and stop.
-  if (
+  // Step 4: Track whether receiver preferred language matches the detected language.
+  // We still run sarvam-105b jargon simplification on same-language messages (skipping Mayura);
+  // if no jargon is changed, we return the original audio without calling TTS.
+  const isSameLanguage =
     effectiveSourceLanguage !== "auto" &&
-    effectiveSourceLanguage.toLowerCase() === safeTarget.toLowerCase()
-  ) {
-    await updatePostTranslationState(admin, postId, {
-      translation_status: "ready",
-      translation_error: null,
-    });
-    return {
-      status: "ready",
-      useOriginal: true,
-      cached: false,
-      targetLanguage: safeTarget,
-      detectedLanguage: effectiveSourceLanguage,
-      transcript,
-      translatedText: transcript,
-      audioPath: originalAudioPath,
-      audioUrl: originalAudioUrl,
-      model: null,
-      speaker: null,
-      translationUnavailable: false,
-      failedStep: null,
-      warning: null,
-    };
-  }
+    effectiveSourceLanguage.toLowerCase() === safeTarget.toLowerCase();
 
   // Fetch sender gender & voice preference BEFORE cache check so stale wrong-gender or
   // wrong-speaker TTS cache rows regenerate automatically. Never use recipient gender.
@@ -424,45 +404,115 @@ export async function runVoiceTranslationPipeline({
     // If cached row had no audio_path (or storage file missing), fall through to regenerate TTS.
   }
 
-  // Step 5a: Translate via POST /translate (mayura:v1 with listener style or sarvam-translate:v1 formal-only)
+  // Step 5: Translate (if different language) and simplify jargon via sarvam-105b.
   let translatedText = "";
-  let usedModel = "mayura:v1";
+  let usedModel = isSameLanguage ? "sarvam-105b" : "mayura:v1";
+
+  const normalizeCompare = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
   try {
-    const translated = await translateTextForPipeline({
-      text: transcript,
-      sourceLanguage: effectiveSourceLanguage,
-      targetLanguage: safeTarget,
-      speakerGender: senderGender,
-      style: effectiveStyle,
-    });
-    translatedText = translated.text;
-    usedModel = translated.model;
-
-    // Step 5b: Pass translated text through sarvam-105b to simplify any jargon/acronyms
-    // into everyday words while keeping already-simple messages unchanged.
-    try {
-      const simplified = await simplifyJargon({
-        text: translatedText,
-        targetLanguage: safeTarget,
-        style: styleOverride?.trim() || effectiveStyle,
-      });
-      if (simplified.text) {
+    if (isSameLanguage) {
+      // Same language: skip Mayura, only run sarvam-105b jargon check.
+      try {
+        const simplified = await simplifyJargon({
+          text: transcript,
+          targetLanguage: safeTarget,
+          style: styleOverride?.trim() || effectiveStyle,
+        });
+        if (!simplified.text || normalizeCompare(simplified.text) === normalizeCompare(transcript)) {
+          await updatePostTranslationState(admin, postId, {
+            translation_status: "ready",
+            translation_error: null,
+          });
+          return {
+            status: "ready",
+            useOriginal: true,
+            cached: false,
+            targetLanguage: safeTarget,
+            detectedLanguage: effectiveSourceLanguage,
+            transcript,
+            translatedText: transcript,
+            audioPath: originalAudioPath,
+            audioUrl: originalAudioUrl,
+            model: simplified.model,
+            speaker: null,
+            translationUnavailable: false,
+            failedStep: null,
+            warning: null,
+          };
+        }
         translatedText = simplified.text;
-        usedModel = `${translated.model}+${simplified.model}`;
+        usedModel = simplified.model;
+      } catch (llmErr) {
+        if (
+          llmErr instanceof SarvamApiError &&
+          (llmErr.status === 400 || llmErr.status === 402 || llmErr.status === 403)
+        ) {
+          throw llmErr;
+        }
+        const llmMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
+        console.warn(
+          `[voice-pipeline] same-language sarvam-105b check failed for post=${postId}, delivering original:`,
+          llmMsg
+        );
+        await updatePostTranslationState(admin, postId, {
+          translation_status: "ready",
+          translation_error: null,
+        });
+        return {
+          status: "ready",
+          useOriginal: true,
+          cached: false,
+          targetLanguage: safeTarget,
+          detectedLanguage: effectiveSourceLanguage,
+          transcript,
+          translatedText: transcript,
+          audioPath: originalAudioPath,
+          audioUrl: originalAudioUrl,
+          model: null,
+          speaker: null,
+          translationUnavailable: false,
+          failedStep: null,
+          warning: null,
+        };
       }
-    } catch (llmErr) {
-      if (
-        llmErr instanceof SarvamApiError &&
-        (llmErr.status === 400 || llmErr.status === 402 || llmErr.status === 403)
-      ) {
-        throw llmErr;
+    } else {
+      // Step 5a: Translate via POST /translate (mayura:v1 with listener style or sarvam-translate:v1 formal-only)
+      const translated = await translateTextForPipeline({
+        text: transcript,
+        sourceLanguage: effectiveSourceLanguage,
+        targetLanguage: safeTarget,
+        speakerGender: senderGender,
+        style: effectiveStyle,
+      });
+      translatedText = translated.text;
+      usedModel = translated.model;
+
+      // Step 5b: Pass translated text through sarvam-105b to simplify any jargon/acronyms
+      // into everyday words while keeping already-simple messages unchanged.
+      try {
+        const simplified = await simplifyJargon({
+          text: translatedText,
+          targetLanguage: safeTarget,
+          style: styleOverride?.trim() || effectiveStyle,
+        });
+        if (simplified.text) {
+          translatedText = simplified.text;
+          usedModel = `${translated.model}+${simplified.model}`;
+        }
+      } catch (llmErr) {
+        if (
+          llmErr instanceof SarvamApiError &&
+          (llmErr.status === 400 || llmErr.status === 402 || llmErr.status === 403)
+        ) {
+          throw llmErr;
+        }
+        const llmMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
+        console.warn(
+          `[voice-pipeline] sarvam-105b jargon check failed for post=${postId}, keeping ${translated.model} output:`,
+          llmMsg
+        );
       }
-      const llmMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
-      console.warn(
-        `[voice-pipeline] sarvam-105b jargon check failed for post=${postId}, keeping ${translated.model} output:`,
-        llmMsg
-      );
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

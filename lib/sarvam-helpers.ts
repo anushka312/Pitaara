@@ -281,7 +281,7 @@ export function buildJargonSimplifySystemPrompt(
     `The message below is already translated into ${targetLabel} (${targetLanguage}) in a "${style}" style.`,
     "Check whether it contains any office, tech, or college jargon, acronyms, or confusing short forms (for example: PM, sprint, deployment, blocked, build, assessment centre, WFH, tmrw, prof).",
     "Rules:",
-    `1. If it HAS jargon or confusing abbreviations, rewrite ONLY those parts into brief, natural everyday ${targetLabel} words a grandparent or family member easily understands.`,
+    `1. If it HAS jargon or confusing abbreviations, completely replace those words with brief, natural everyday ${targetLabel} words a grandparent or family member easily understands. Do NOT keep the original jargon word or put it in parentheses.`,
     "2. If it is ALREADY simple and clear with no jargon, return the message EXACTLY as given (unchanged).",
     "3. Preserve all names, dates, times, numbers, facts, tone, and feelings.",
     "4. Output ONLY the final message — no explanations, labels, notes, or quotation marks.",
