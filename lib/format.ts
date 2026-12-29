@@ -48,35 +48,49 @@ export function sanitizeTelHref(phone: string | null | undefined): string | null
 }
 
 const AVATAR_COLORS = [
-  "bg-[#FF8A70] text-[#1F1A1D]",
-  "bg-[#FFC22E] text-[#1F1A1D]",
-  "bg-[#A5DB55] text-[#1F1A1D]",
-  "bg-[#FF8FC3] text-[#1F1A1D]",
-  "bg-[#7CC4FF] text-[#1F1A1D]",
+  "bg-[#FF8A70] text-[#1F1A1D]", // coral
+  "bg-[#FFC22E] text-[#1F1A1D]", // marigold
+  "bg-[#A5DB55] text-[#1F1A1D]", // lime
+  "bg-[#FF8FC3] text-[#1F1A1D]", // rose
+  "bg-[#7CC4FF] text-[#1F1A1D]", // sky
+  "bg-[#B8A1FF] text-[#1F1A1D]", // lavender
+  "bg-[#5EEAD4] text-[#1F1A1D]", // mint
+  "bg-[#FFA94D] text-[#1F1A1D]", // tangerine
+  "bg-[#D8F56B] text-[#1F1A1D]", // pistachio
+  "bg-[#F9A8D4] text-[#1F1A1D]", // blush
+  "bg-[#7DD3FC] text-[#1F1A1D]", // cerulean
+  "bg-[#FDE047] text-[#1F1A1D]", // sunflower
 ];
 
 const PARCHI_HEX_COLORS = [
-  "#FF8A70",
-  "#FFC22E",
-  "#A5DB55",
-  "#FF8FC3",
-  "#7CC4FF",
+  "#FF8A70", // coral
+  "#FFC22E", // marigold
+  "#A5DB55", // lime
+  "#FF8FC3", // rose
+  "#7CC4FF", // sky
+  "#B8A1FF", // lavender
+  "#5EEAD4", // mint
+  "#FFA94D", // tangerine
+  "#D8F56B", // pistachio
+  "#F9A8D4", // blush
+  "#7DD3FC", // cerulean
+  "#FDE047", // sunflower
 ];
 
-export function avatarColorClass(seed: string): string {
+function hashSeed(seed: string): number {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) % AVATAR_COLORS.length;
+    hash = (Math.imul(31, hash) + seed.charCodeAt(i)) | 0;
   }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+  return Math.abs(hash);
+}
+
+export function avatarColorClass(seed: string): string {
+  return AVATAR_COLORS[hashSeed(seed) % AVATAR_COLORS.length];
 }
 
 export function parchiHexColor(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) % PARCHI_HEX_COLORS.length;
-  }
-  return PARCHI_HEX_COLORS[Math.abs(hash) % PARCHI_HEX_COLORS.length];
+  return PARCHI_HEX_COLORS[hashSeed(seed) % PARCHI_HEX_COLORS.length];
 }
 
 export function deriveShortTeaserTitle(
