@@ -242,6 +242,12 @@ export function LoginForm({
         >
           {mode === "login" ? "Create an account" : "Back to log in"}
         </BigButton>
+        <a
+          href="/demo"
+          className="flex h-[44px] items-center justify-center rounded-[14px] text-[14px] font-semibold text-[#8E1D55] underline-offset-4 hover:underline"
+        >
+          Try demo account
+        </a>
       </div>
     </div>
   );
