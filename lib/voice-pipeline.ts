@@ -1,10 +1,12 @@
 import "server-only";
 import {
   MAX_TTS_TEXT_CHARS,
+  SarvamApiError,
   type SarvamTtsLanguage,
   isAllowedPipelineLanguage,
   mapStyleToMayuraMode,
   pickDefaultSpeaker,
+  simplifyJargon,
   synthesizeSpeech,
   transcribeAudio,
   translateTextForPipeline,
@@ -422,7 +424,7 @@ export async function runVoiceTranslationPipeline({
     // If cached row had no audio_path (or storage file missing), fall through to regenerate TTS.
   }
 
-  // Step 5: Translate via POST /translate (mayura:v1 with listener style or sarvam-translate:v1 formal-only)
+  // Step 5a: Translate via POST /translate (mayura:v1 with listener style or sarvam-translate:v1 formal-only)
   let translatedText = "";
   let usedModel = "mayura:v1";
 
@@ -436,6 +438,32 @@ export async function runVoiceTranslationPipeline({
     });
     translatedText = translated.text;
     usedModel = translated.model;
+
+    // Step 5b: Pass translated text through sarvam-105b to simplify any jargon/acronyms
+    // into everyday words while keeping already-simple messages unchanged.
+    try {
+      const simplified = await simplifyJargon({
+        text: translatedText,
+        targetLanguage: safeTarget,
+        style: styleOverride?.trim() || effectiveStyle,
+      });
+      if (simplified.text) {
+        translatedText = simplified.text;
+        usedModel = `${translated.model}+${simplified.model}`;
+      }
+    } catch (llmErr) {
+      if (
+        llmErr instanceof SarvamApiError &&
+        (llmErr.status === 400 || llmErr.status === 402 || llmErr.status === 403)
+      ) {
+        throw llmErr;
+      }
+      const llmMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
+      console.warn(
+        `[voice-pipeline] sarvam-105b jargon check failed for post=${postId}, keeping ${translated.model} output:`,
+        llmMsg
+      );
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[voice-pipeline] step=translate post=${postId} error=${msg}`);

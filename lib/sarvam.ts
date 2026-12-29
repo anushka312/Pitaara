@@ -20,6 +20,7 @@ import {
   type MayuraMode,
   type SarvamSttLanguage,
   type SarvamTtsLanguage,
+  buildJargonSimplifySystemPrompt,
   buildRewriteSystemPrompt,
   isAllowedPipelineLanguage,
   mapStyleToMayuraMode,
@@ -368,6 +369,90 @@ export async function rewriteMoment({
   return {
     requestId: data.id ?? null,
     text: rewritten,
+    model: data.model ?? SARVAM_LLM_MODEL,
+    usedFallback: false,
+    fallbackReason: null,
+  };
+}
+
+/**
+ * Post-translation jargon check via sarvam-105b.
+ * Takes text already translated by Mayura / sarvam-translate:v1 and simplifies
+ * only office/tech/college jargon or confusing abbreviations into everyday words.
+ * Clean, simple messages are returned unchanged.
+ */
+export async function simplifyJargon({
+  text,
+  targetLanguage,
+  style,
+}: {
+  text: string;
+  targetLanguage: string;
+  style: string;
+}): Promise<RewriteMomentResult> {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return {
+      requestId: null,
+      text: "",
+      model: SARVAM_LLM_MODEL,
+      usedFallback: false,
+      fallbackReason: null,
+    };
+  }
+  if (trimmed.length > MAX_REWRITE_INPUT_CHARS) {
+    return {
+      requestId: null,
+      text: trimmed,
+      model: SARVAM_LLM_MODEL,
+      usedFallback: false,
+      fallbackReason: "input too long for jargon pass",
+    };
+  }
+
+  const systemPrompt = buildJargonSimplifySystemPrompt(targetLanguage, style);
+  const response = await fetchWithRetry(`${SARVAM_API_BASE_URL}/v2/chat/completions`, {
+    method: "POST",
+    headers: createSarvamHeaders(),
+    body: JSON.stringify({
+      model: SARVAM_LLM_MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: trimmed },
+      ],
+      reasoning_effort: null,
+      temperature: 0.2,
+      max_tokens: 1024,
+    }),
+  });
+
+  if (!response.ok) {
+    const { message, requestId } = parseErrorBody(await response.text());
+    throw friendlySarvamError(response.status, message, requestId);
+  }
+
+  const data = (await response.json()) as {
+    id?: string;
+    model?: string;
+    choices?: Array<{
+      message?: {
+        content?: string | null;
+      };
+    }>;
+  };
+
+  const simplified = data.choices?.[0]?.message?.content?.trim();
+  if (!simplified) {
+    throw new SarvamApiError(
+      "Sarvam returned an empty jargon-simplification response.",
+      502,
+      data.id
+    );
+  }
+
+  return {
+    requestId: data.id ?? null,
+    text: simplified,
     model: data.model ?? SARVAM_LLM_MODEL,
     usedFallback: false,
     fallbackReason: null,
