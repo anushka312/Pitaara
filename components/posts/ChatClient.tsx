@@ -116,6 +116,7 @@ export function ChatClient({
   // In-app live update toast
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   const seenPostIdsRef = useRef<Set<string>>(new Set());
+  const autoTranslateAttemptedRef = useRef<Set<string>>(new Set());
   const initialLoadedRef = useRef(false);
 
   const otherMember =
@@ -131,7 +132,9 @@ export function ChatClient({
     try {
       const [postsRes, recapRes] = await Promise.all([
         fetch(`/api/posts?circle_id=${encodeURIComponent(circleId)}&order=asc`),
-        fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`),
+        circleType !== "direct"
+          ? fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`)
+          : Promise.resolve(null),
       ]);
       const postsData = (await postsRes.json()) as { posts?: ChatPost[]; error?: string };
       if (!postsRes.ok) {
@@ -149,7 +152,7 @@ export function ChatClient({
       if (Object.keys(seeded).length > 0) {
         setTranslations((prev) => ({ ...seeded, ...prev }));
       }
-      if (recapRes.ok) {
+      if (recapRes?.ok) {
         const recapData = (await recapRes.json()) as {
           circles?: Array<{ waiting_count: number }>;
         };
@@ -160,13 +163,15 @@ export function ChatClient({
     } finally {
       setLoading(false);
     }
-  }, [circleId, t.errorGeneric]);
+  }, [circleId, circleType, t.errorGeneric]);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([
       fetch(`/api/posts?circle_id=${encodeURIComponent(circleId)}&order=asc`),
-      fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`),
+      circleType !== "direct"
+        ? fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`)
+        : Promise.resolve(null),
     ])
       .then(async ([postsRes, recapRes]) => {
         const postsData = (await postsRes.json()) as { posts?: ChatPost[]; error?: string };
@@ -186,7 +191,7 @@ export function ChatClient({
         if (Object.keys(seeded).length > 0) {
           setTranslations((prev) => ({ ...seeded, ...prev }));
         }
-        if (recapRes.ok) {
+        if (recapRes?.ok) {
           const recapData = (await recapRes.json()) as {
             circles?: Array<{ waiting_count: number }>;
           };
@@ -202,7 +207,7 @@ export function ChatClient({
     return () => {
       cancelled = true;
     };
-  }, [circleId, t.errorGeneric]);
+  }, [circleId, circleType, t.errorGeneric]);
 
   // Lightweight live polling (every 10s while tab is visible) for new messages & translation updates
   useEffect(() => {
@@ -213,7 +218,9 @@ export function ChatClient({
       try {
         const [postsRes, recapRes] = await Promise.all([
           fetch(`/api/posts?circle_id=${encodeURIComponent(circleId)}&order=asc`),
-          fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`),
+          circleType !== "direct"
+            ? fetch(`/api/recap?circle_id=${encodeURIComponent(circleId)}`)
+            : Promise.resolve(null),
         ]);
         if (!active || !postsRes.ok) return;
         const postsData = (await postsRes.json()) as { posts?: ChatPost[] };
@@ -235,7 +242,7 @@ export function ChatClient({
         }
         seenPostIdsRef.current = new Set(nextPosts.map((p) => p.id));
         setPosts(nextPosts);
-        if (recapRes.ok) {
+        if (recapRes?.ok) {
           const recapData = (await recapRes.json()) as {
             circles?: Array<{ waiting_count: number }>;
           };
@@ -250,7 +257,59 @@ export function ChatClient({
       active = false;
       clearInterval(interval);
     };
-  }, [circleId]);
+  }, [circleId, circleType]);
+
+  // Automatically translate incoming messages (and generate TTS audio) in the viewer's profile language
+  useEffect(() => {
+    let active = true;
+    const targets = posts.filter((post) => {
+      if (post.is_mine) return false;
+      if (!post.original_text && !post.audio_url) return false;
+      if (autoTranslateAttemptedRef.current.has(post.id)) return false;
+      const existing = translations[post.id];
+      if (existing?.text && (!post.audio_url || existing.audio_url || existing.use_original)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (targets.length === 0) return;
+
+    for (const post of targets) {
+      autoTranslateAttemptedRef.current.add(post.id);
+    }
+
+    queueMicrotask(async () => {
+      for (const post of targets) {
+        if (!active) break;
+        try {
+          const res = await fetch(`/api/posts/${post.id}/translation`);
+          if (!res.ok || !active) continue;
+          const data = (await res.json()) as {
+            translation?: TranslationCache;
+            translation_unavailable?: boolean;
+          };
+          if (data.translation && active) {
+            setTranslations((prev) => ({
+              ...prev,
+              [post.id]: {
+                ...data.translation!,
+                translation_unavailable: Boolean(
+                  data.translation_unavailable ?? data.translation?.translation_unavailable
+                ),
+              },
+            }));
+          }
+        } catch {
+          // Leave bubble tappable for manual retry
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [posts, translations]);
 
   async function handleSaveSchedule(e: FormEvent) {
     e.preventDefault();

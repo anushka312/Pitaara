@@ -635,6 +635,9 @@ export async function ensureDemoSetup(
 
   if (!count || count === 0) {
     await seedDemoConversations(admin, userIds, circleByCode, origin);
+  } else {
+    // Fast no-op for already-uploaded files; ensures no demo audio/photo is missing
+    await uploadDemoMediaToPrivateBucket(admin, origin);
   }
 
   return {
