@@ -66,11 +66,18 @@ export async function downloadPrivateFile(
   }
 }
 
+function publicDemoMediaUrl(path: string): string | null {
+  if (!path.startsWith("demo/") || path.includes("..")) return null;
+  return `/demo-media/${path.slice("demo/".length)}`;
+}
+
 export async function createSignedMediaUrl(
   path: string | null | undefined,
   expiresInSeconds = SIGNED_URL_TTL_SECONDS
 ): Promise<string | null> {
   if (!path) return null;
+  const demoUrl = publicDemoMediaUrl(path);
+  if (demoUrl) return demoUrl;
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.storage
@@ -98,10 +105,21 @@ export async function createSignedMediaUrls(
   const urlMap = new Map<string, string>();
   if (uniquePaths.length === 0) return urlMap;
 
+  const privatePaths: string[] = [];
+  for (const p of uniquePaths) {
+    const demoUrl = publicDemoMediaUrl(p);
+    if (demoUrl) {
+      urlMap.set(p, demoUrl);
+    } else {
+      privatePaths.push(p);
+    }
+  }
+  if (privatePaths.length === 0) return urlMap;
+
   const admin = createAdminClient();
   const { data, error } = await admin.storage
     .from(MEDIA_BUCKET)
-    .createSignedUrls(uniquePaths, expiresInSeconds);
+    .createSignedUrls(privatePaths, expiresInSeconds);
 
   if (error || !data) {
     return urlMap;
