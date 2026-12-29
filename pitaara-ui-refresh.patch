@@ -1,0 +1,167 @@
+diff --git a/app/globals.css b/app/globals.css
+index 83b32b3..0a7ee7d 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -55,20 +55,20 @@
+ 
+   /* Typography: exact uploaded TTFs (Baloo Thambi 2, Just Another Hand, Mukta) */
+   --font-title: var(--font-baloo-thambi-2), "Baloo Thambi 2", ui-rounded, system-ui, sans-serif;
+-  --font-heading: var(--font-just-another-hand), "Just Another Hand", cursive, sans-serif;
++  --font-heading: var(--font-baloo-thambi-2), ui-rounded, system-ui, sans-serif;
+   --font-sans: var(--font-mukta), "Mukta", ui-sans-serif, system-ui, sans-serif;
+-  --font-serif: var(--font-just-another-hand), "Just Another Hand", cursive, sans-serif;
++  --font-serif: var(--font-baloo-thambi-2), ui-rounded, system-ui, sans-serif;
+ }
+ 
+ @layer base {
+   html {
+-    background-color: #f4efd0;
++    background-color: #f1eadb;
+     color: var(--pitaara-text);
+     -webkit-tap-highlight-color: transparent;
+   }
+ 
+   body {
+-    background-color: #f4efd0;
++    background-color: #f1eadb;
+     color: var(--pitaara-text);
+     font-family: var(--font-sans);
+     -webkit-font-smoothing: antialiased;
+@@ -156,3 +156,15 @@
+ .animate-pitaara-pulse-ring {
+   animation: pitaara-pulse-ring 1.5s ease-out infinite;
+ }
++
++/* Refinements */
++.pitaara-card { border-radius: 1.25rem; }
++.font-heading, .font-serif { font-weight: 700; line-height: 1.2; }
++h1, h2, h3 { text-wrap: balance; }
++input, textarea, select { font-size: 16px; }
++button, a { transition: transform .15s ease, filter .15s ease, background-color .15s ease; }
++button:not(:disabled):active { transform: scale(.97); }
++button:disabled { opacity: .55; }
++@media (prefers-reduced-motion: reduce) {
++  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
++}
+diff --git a/app/theme.css b/app/theme.css
+index 5cda690..c6d402d 100644
+--- a/app/theme.css
++++ b/app/theme.css
+@@ -5,7 +5,7 @@
+ 
+ :root {
+   /* Requested Pitaara palette */
+-  --pitaara-cream: #fffacb;
++  --pitaara-cream: #fffaea;
+   --pitaara-plum: #a0215f;
+   --pitaara-plum-hover: #881a50;
+   --pitaara-marigold: #fdb022;
+@@ -20,7 +20,7 @@
+   --pitaara-sage: #cfe0a6;
+   --pitaara-bubble-you: #fee28a;
+   --pitaara-photo-placeholder: #e6dac2;
+-  --pitaara-nav-bg: #dedad0;
++  --pitaara-nav-bg: #ffffff;
+   --pitaara-ink: #2b1a1f;
+   --pitaara-white: #ffffff;
+ 
+@@ -35,7 +35,7 @@
+   /* Surfaces */
+   --pitaara-bg: var(--pitaara-cream);
+   --pitaara-surface: var(--pitaara-white);
+-  --pitaara-surface-muted: #fff4b8;
++  --pitaara-surface-muted: #fff3d1;
+ 
+   /* Brand actions */
+   --pitaara-primary: var(--pitaara-plum);
+@@ -52,7 +52,7 @@
+   --pitaara-text-subtle: #7e676e;
+ 
+   /* Borders */
+-  --pitaara-border: #eadca8;
++  --pitaara-border: #efe3c6;
+   --pitaara-border-strong: #c9b98c;
+ 
+   /* Status */
+@@ -63,5 +63,5 @@
+ 
+   /* Focus & shadow */
+   --pitaara-focus: var(--pitaara-plum);
+-  --pitaara-shadow: 0 4px 16px -6px rgba(43, 26, 31, 0.12);
++  --pitaara-shadow: 0 1px 2px rgba(43,26,31,.05), 0 10px 28px -14px rgba(43,26,31,.18);
+ }
+diff --git a/components/BottomNav.tsx b/components/BottomNav.tsx
+index 363e098..e80b9ca 100644
+--- a/components/BottomNav.tsx
++++ b/components/BottomNav.tsx
+@@ -15,6 +15,18 @@ export function BottomNav({
+   const { t } = useI18n();
+   const [recordOpen, setRecordOpen] = useState(false);
+ 
++  const icons: Record<string, string> = {
++    "/home": "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z",
++    "/people": "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 4a4 4 0 010 7M18 15a7 7 0 014 6",
++    "/recap": "M4 9h16v11H4zM2 5h20v4H2zM12 5v15",
++    "/settings": "M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4",
++  };
++  const icon = (href: string) => (
++    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++      <path d={icons[href]} />
++    </svg>
++  );
++
+   const tabs = [
+     { href: "/home", label: t.navHome },
+     { href: "/people", label: t.navPeople },
+@@ -29,7 +41,7 @@ export function BottomNav({
+     <>
+       <nav
+         aria-label="Primary navigation"
+-        className="fixed right-0 bottom-0 left-0 z-30 mx-auto max-w-[390px] bg-nav-bg shadow-[0_-4px_16px_rgba(43,26,31,0.08)]"
++        className="fixed right-0 bottom-0 left-0 z-30 mx-auto max-w-[390px] rounded-t-3xl border-t border-line bg-nav-bg/95 backdrop-blur shadow-[0_-8px_24px_rgba(43,26,31,0.08)]"
+       >
+         <div className="relative grid grid-cols-5 items-center px-1 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.65rem)]">
+           {/* Home & People */}
+@@ -40,10 +52,11 @@ export function BottomNav({
+                 key={tab.href}
+                 href={tab.href}
+                 aria-current={active ? "page" : undefined}
+-                className={`flex min-h-[44px] items-center justify-center rounded-xl text-sm font-bold transition ${
+-                  active ? "text-plum" : "text-[#4D4648] hover:text-ink"
++                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition ${
++                  active ? "text-plum" : "text-muted hover:text-ink"
+                 }`}
+               >
++                {icon(tab.href)}
+                 {tab.label}
+               </Link>
+             );
+@@ -74,10 +87,11 @@ export function BottomNav({
+                 key={tab.href}
+                 href={tab.href}
+                 aria-current={active ? "page" : undefined}
+-                className={`flex min-h-[44px] items-center justify-center rounded-xl text-sm font-bold transition ${
+-                  active ? "text-plum" : "text-[#4D4648] hover:text-ink"
++                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition ${
++                  active ? "text-plum" : "text-muted hover:text-ink"
+                 }`}
+               >
++                {icon(tab.href)}
+                 {tab.label}
+               </Link>
+             );
+diff --git a/lib/sarvam.ts b/lib/sarvam.ts
+index 6c8f408..0b38239 100644
+--- a/lib/sarvam.ts
++++ b/lib/sarvam.ts
+@@ -207,7 +207,9 @@ export async function transcribeAudio({
+   keyterms,
+ }: TranscribeAudioInput): Promise<TranscribeAudioResult> {
+   const formData = new FormData();
+-  formData.append("file", file, file.name || "audio.webm");
++  // Browsers report types like "audio/webm;codecs=opus"; send only the base type.
++  const upload = new File([file], file.name || "audio.webm", { type: file.type.split(";")[0] });
++  formData.append("file", upload, upload.name);
+   formData.append("model", SARVAM_STT_MODEL);
+   formData.append("mode", SARVAM_STT_MODE);
+   formData.append("language_code", languageCode);
